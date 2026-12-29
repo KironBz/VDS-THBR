@@ -9,8 +9,16 @@
 body{margin:0;background:#f5f5f3;color:#1a1a1a}
 .wrap{max-width:900px;margin:0 auto;padding:16px}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.topright{display:flex;align-items:center;gap:8px}
 .gear{cursor:pointer;font-size:18px;background:none;border:none;color:#888}
 .status{font-size:12px;color:#999;min-height:16px;margin-bottom:8px}
+.chip{border:1px solid #ddd;background:#fff;border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:#333}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#bbb}
+.chip.synced i{background:#1D9E75}.chip.pending i{background:#BA7517}.chip.offline i{background:#888}
+.chip.syncing i{background:#378ADD}.chip.conflict i,.chip.error i{background:#c0392b}.chip.locked i{background:#7F77DD}
+.banner{background:#fff8e6;border:1px solid #f0dca8;color:#6b5200;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:8px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner.rojo{background:#fdecea;border-color:#f3b8b0;color:#7a1f14}
+.vacio{font-size:13px;color:#888;padding:24px 4px}
 .gametabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .gametab{padding:8px 14px;border-radius:20px;border:none;cursor:pointer;font-size:14px;font-weight:600;color:#fff;opacity:.55}
 .gametab.active{opacity:1}
@@ -36,15 +44,31 @@ body{margin:0;background:#f5f5f3;color:#1a1a1a}
 .newgame input{padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px}
 .swatch{width:20px;height:20px;border-radius:50%;cursor:pointer;border:2px solid transparent}
 .swatch.sel{border-color:#333}
-.modal-bg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:10}
-.modal{background:#fff;border-radius:12px;padding:20px;width:90%;max-width:420px}
+.modal-bg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:10;padding:8px}
+.modal{background:#fff;border-radius:12px;padding:20px;width:100%;max-width:420px;max-height:92vh;overflow:auto}
+.modal.wide{max-width:580px}
 .modal h3{margin-top:0;font-size:16px}
 .modal label{font-size:12px;color:#666;display:block;margin:10px 0 4px}
-.modal input,.modal textarea{width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;font-size:13px}
-.modal .row{display:flex;gap:8px;margin-top:16px}
-.modal button{flex:1;padding:8px;border-radius:6px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:13px}
+.modal input{width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;font-size:13px}
+.modal .row{display:flex;gap:8px;margin-top:14px}
+.modal .row.wrap{flex-wrap:wrap}
+.modal button{flex:1;min-width:120px;padding:8px;border-radius:6px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:13px}
+.modal button:disabled{opacity:.5;cursor:not-allowed}
 .modal button.primary{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.modal button.danger{color:#c0392b;border-color:#e6b3ad}
+.modal button.addbtn{flex:0 0 auto;min-width:0;border:none;padding:4px 6px}
 .hint{font-size:11px;color:#999;margin-top:6px}
+.p{font-size:13px;margin:8px 0}
+.kv{font-size:12px;color:#555;margin:2px 0}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;background:#f5f5f3;padding:6px;border-radius:6px}
+.seccion{border-top:1px solid #eee;margin-top:14px;padding-top:10px}
+.seccion h4{margin:0 0 6px;font-size:13px}
+.estado-linea{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.msg{font-size:12px;margin-top:10px;padding:6px 8px;border-radius:6px;background:#f3f3f1;word-break:break-word}
+.msg.err{background:#fdecea;color:#7a1f14}
+.msg.ok{background:#e8f6ef;color:#14573a}
+.fila-arch{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f0f0f0;gap:8px}
+.resp{margin-bottom:10px}
 .drag-ghost{opacity:0.4;background:#f0f4ff}
 </style>
 </head>
@@ -52,8 +76,12 @@ body{margin:0;background:#f5f5f3;color:#1a1a1a}
 <div class="wrap">
   <div class="topbar">
     <strong>Bohork Tracker</strong>
-    <button class="gear" onclick="openSettings()">⚙</button>
+    <div class="topright">
+      <button id="chip" class="chip local" title="Estado de sincronización"><i></i>Solo local</button>
+      <button id="gear" class="gear" title="Configuración">⚙</button>
+    </div>
   </div>
+  <div id="banners"></div>
   <div id="status" class="status"></div>
   <div id="gametabs" class="gametabs"></div>
   <div id="newgameform" style="display:none" class="newgame"></div>
@@ -62,452 +90,1906 @@ body{margin:0;background:#f5f5f3;color:#1a1a1a}
 <div id="modalRoot"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
-<script>
-const PALETTE=['#D85A30','#7F77DD','#D4537E','#1D9E75','#BA7517','#378ADD'];
-const GIST_FILENAME='bohork-tracker.json';
-let games=[], items={}, activeGame=null;
-const collapsed=new Set();
-let saveQueue=Promise.resolve();
-let saveTimer=null;
+<script id="motor">
+/* =====================================================================
+   Motor de sincronización · Estándar GitHub Gist 2.0
+   Ficha: appName "gameplay-tracker" · formato gameplay-tracker.gist.v1
+          campo "data" · versión de datos 1
+          nombre remoto gameplay-tracker-UUID.json
+   ===================================================================== */
+const PERFIL = Object.freeze({ appName: "gameplay-tracker", campo: "data", version: 1 });
+const NOMBRE_REMOTO = /^gameplay-tracker-[a-f0-9-]{36}\.json$/;
+const MAX_ARCHIVOS = 8;
+const ESPERA_EDICION_MS = 60000;
+const REINTENTOS_MS = [7000, 15000, 20000];
+const TIMEOUT_MS = 20000;
+const ESPERA_LIMITE_MIN_MS = 60000;
+const MAX_RESPALDOS = 10;
+const K = Object.freeze({
+  estado: "gameplay-tracker:state",
+  respaldos: "gameplay-tracker:backups",
+  aislado: "gameplay-tracker:state:isolated",
+  lease: "gameplay-tracker:lease",
+  creando: "gameplay-tracker:creating",
+  migrado: "gameplay-tracker:legacy-migrated",
+  legToken: "bt_token",   // clave anterior (adaptador de migración)
+  legGist: "bt_gist",     // clave anterior (adaptador de migración)
+  legArchivo: "bohork-tracker.json" // nombre del archivo en el Gist anterior
+});
 
-function scheduleSave(){
-  setStatus('cambios sin guardar...');
-  if(saveTimer) clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{ saveToGist(); }, 30000); // Espera 10 segundos
-}
-
-function getToken(){ return localStorage.getItem('bt_token')||''; }
-function getGistId(){ return localStorage.getItem('bt_gist')||''; }
-function setCreds(token,gist){ localStorage.setItem('bt_token',token); localStorage.setItem('bt_gist',gist); }
-
-function setStatus(msg){ const s=document.getElementById('status'); if(s) s.textContent=msg; }
-
-async function ghFetch(url,opts){
-  opts=opts||{};
-  opts.headers=Object.assign({
-    'Authorization':'token '+getToken(),
-    'Accept':'application/vnd.github+json'
-  }, opts.headers||{});
-  const r=await fetch(url,opts);
-  if(!r.ok){
-    const t=await r.text();
-    if(r.status===403 && t.includes('rate limit')){
-      throw new Error('Límite de GitHub alcanzado, espera unos minutos e intenta de nuevo');
-    }
-    throw new Error('GitHub API '+r.status+': '+t.slice(0,150));
+class ErrSync extends Error {
+  constructor(codigo, mensaje, extra) {
+    super(mensaje);
+    this.name = "ErrSync";
+    this.codigo = codigo;
+    if (extra) Object.assign(this, extra);
   }
-  return r.json();
 }
 
-async function loadFromGist(){
-  const gid=getGistId();
-  if(!getToken()||!gid){ return null; }
-  setStatus('cargando desde gist...');
-  const g=await ghFetch('https://api.github.com/gists/'+gid);
-  const file=g.files[GIST_FILENAME];
-  if(!file) return {games:[],items:{}};
-  return JSON.parse(file.content);
-}
+/* ---------------------------------------------------------------------
+   Cifrado de referencia (sección 6 del estándar, sin modificaciones)
+   --------------------------------------------------------------------- */
+function crearCifrado({ appName, campo, version, validar }) {
+  if (!/^[a-z][a-z0-9-]*$/.test(appName) ||
+      !["book", "data"].includes(campo) ||
+      !Number.isSafeInteger(version) || version < 1 ||
+      typeof validar !== "function") throw Error("Perfil inválido");
 
-async function saveToGist(){
-  const gid=getGistId();
-  if(!getToken()||!gid){ setStatus('sin conectar a un gist todavia'); return; }
-  saveQueue=saveQueue.then(async ()=>{
-    setStatus('guardando...');
-    const payload={games,items};
-    await ghFetch('https://api.github.com/gists/'+gid,{
-      method:'PATCH',
-      body:JSON.stringify({files:{[GIST_FILENAME]:{content:JSON.stringify(payload,null,2)}}})
+  const utf8 = new TextEncoder();
+  const format = appName + ".gist.v1";
+  const additionalData = utf8.encode(format);
+  const limite = 960000;
+  const secreto = /gh[pousr]_|github_pat_|bearer\s|"[^"]*(token|api[_-]?key|secret|__credentials|password|passphrase)[^"]*"\s*:/i;
+
+  function base64(bytes) {
+    let texto = "";
+    for (let i = 0; i < bytes.length; i += 8192)
+      texto += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(texto);
+  }
+
+  function bytes(texto) {
+    if (typeof texto !== "string") throw Error("Base64 inválido");
+    const b = Uint8Array.from(atob(texto), c => c.charCodeAt(0));
+    if (base64(b) !== texto) throw Error("Base64 inválido");
+    return b;
+  }
+
+  async function derivar(frase, salt) {
+    const material = await crypto.subtle.importKey(
+      "raw", utf8.encode(frase), "PBKDF2", false, ["deriveKey"]
+    );
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", hash: "SHA-256", iterations: 600000, salt },
+      material, { name: "AES-GCM", length: 256 }, false,
+      ["encrypt", "decrypt"]
+    );
+  }
+
+  function revisar(p, token) {
+    const m = p?.__metadata;
+    if (m?.appName !== appName || m.version !== version ||
+        typeof m.lastSync !== "string" || !Number.isFinite(Date.parse(m.lastSync)) ||
+        Object.keys(m).length !== 3 || Object.keys(p).length !== 2 ||
+        !Object.hasOwn(p, campo) || validar(p[campo]) !== true)
+      throw Error("Aplicación, versión o datos incompatibles");
+    const texto = JSON.stringify(p);
+    if (secreto.test(texto) || (token && texto.includes(token)))
+      throw Error("Posible credencial en los datos");
+    return texto;
+  }
+
+  async function cifrar(datos, frase, token) {
+    if (typeof frase !== "string" || frase.trim().length < 12 ||
+        frase.trim() === token || /^(gh[pousr]_|github_pat_)/i.test(frase.trim()))
+      throw Error("Usa una frase de al menos 12 caracteres distinta del token");
+    const p = {
+      __metadata: { appName, version, lastSync: new Date().toISOString() },
+      [campo]: JSON.parse(JSON.stringify(datos))
+    };
+    const entrada = utf8.encode(revisar(p, token));
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const clave = await derivar(frase, salt);
+    const resultado = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData, tagLength: 128 }, clave, entrada
+    );
+    const contenido = JSON.stringify({
+      format, salt: base64(salt), iv: base64(iv),
+      data: base64(new Uint8Array(resultado))
     });
-    setStatus('guardado ✓');
-    setTimeout(()=>setStatus(''),1500);
-  }).catch(e=>{ setStatus('error guardando: '+e.message); });
-  return saveQueue;
+    if (contenido.length > limite) throw Error("Copia demasiado grande");
+    return contenido;
+  }
+
+  async function descifrar(contenido, frase, token) {
+    if (typeof contenido !== "string" || contenido.length > limite)
+      throw Error("Copia incompleta o demasiado grande");
+    const sobre = JSON.parse(contenido);
+    if (sobre?.format !== format || Object.keys(sobre).length !== 4)
+      throw Error("Formato incompatible");
+    const salt = bytes(sobre.salt), iv = bytes(sobre.iv), data = bytes(sobre.data);
+    if (salt.length !== 16 || iv.length !== 12 || data.length < 16)
+      throw Error("Copia incompleta");
+    const clave = await derivar(frase, salt);
+    let plano;
+    try {
+      plano = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv, additionalData, tagLength: 128 }, clave, data
+      );
+    } catch {
+      throw Error("Frase incorrecta o copia dañada");
+    }
+    const p = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plano));
+    revisar(p, token);
+    return p[campo];
+  }
+
+  return { cifrar, descifrar };
 }
 
-async function createGist(token){
-  const r=await fetch('https://api.github.com/gists',{
-    method:'POST',
-    headers:{'Authorization':'token '+token,'Accept':'application/vnd.github+json'},
-    body:JSON.stringify({description:'Bohork Tracker data',public:false,files:{[GIST_FILENAME]:{content:JSON.stringify({games:[],items:{}})}}})
+/* ---------------------------------------------------------------------
+   Esquema de la aplicación (validación específica)
+   --------------------------------------------------------------------- */
+function etapasPara(tipo, tienePadre) {
+  if (tipo === "vod") return ["grabado", "miniatura", "subir"];
+  if (tipo === "tiktok") return tienePadre ? ["ubicar", "editar", "subir"] : ["editar", "subir"];
+  return tienePadre ? ["ubicar", "editar", "miniatura", "subir"] : ["editar", "miniatura", "subir"];
+}
+
+const esObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
+const ID_OK = /^[A-Za-z0-9_-]{1,40}$/;
+
+/* Devuelve exactamente true para datos válidos; nunca lanza. */
+function validarDatos(d) {
+  try {
+    const solo = (o, permitidas) => Object.keys(o).every(k => permitidas.includes(k));
+    if (!esObj(d) || Object.keys(d).length !== 2 || !Array.isArray(d.games) || !esObj(d.items)) return false;
+    if (!Object.hasOwn(d, "games") || !Object.hasOwn(d, "items")) return false;
+    if (d.games.length > 200) return false;
+    const ids = new Set();
+    for (const g of d.games) {
+      if (!esObj(g) || !solo(g, ["id", "name", "color", "archived"])) return false;
+      if (typeof g.id !== "string" || !ID_OK.test(g.id) || g.id === "__proto__" || ids.has(g.id)) return false;
+      if (typeof g.name !== "string" || g.name.length < 1 || g.name.length > 120) return false;
+      if (typeof g.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(g.color)) return false;
+      if ("archived" in g && typeof g.archived !== "boolean") return false;
+      ids.add(g.id);
+    }
+    const claves = Object.keys(d.items);
+    if (claves.length !== ids.size || !claves.every(k => ids.has(k))) return false;
+    const globales = new Set();
+    for (const k of claves) {
+      const lista = d.items[k];
+      if (!Array.isArray(lista) || lista.length > 5000) return false;
+      const porId = new Map();
+      for (const it of lista) {
+        if (!esObj(it)) return false;
+        const base = ["id", "type", "label", "parentId", "status"];
+        const permitidas = it.type === "gameplay" ? base.concat(["episode", "playlist"]) : base;
+        if (!solo(it, permitidas) || !base.every(c => c in it)) return false;
+        if (typeof it.id !== "string" || !ID_OK.test(it.id) || it.id === "__proto__" || globales.has(it.id)) return false;
+        if (!["vod", "gameplay", "tiktok"].includes(it.type)) return false;
+        if (typeof it.label !== "string" || it.label.length > 300) return false;
+        if (it.parentId !== null && typeof it.parentId !== "string") return false;
+        if (!Number.isSafeInteger(it.status) || it.status < 0) return false;
+        if (it.type === "gameplay") {
+          if ("episode" in it && (typeof it.episode !== "string" || it.episode.length > 40)) return false;
+          if ("playlist" in it && (typeof it.playlist !== "string" || it.playlist.length > 200)) return false;
+        }
+        globales.add(it.id);
+        porId.set(it.id, it);
+      }
+      for (const it of lista) {
+        let padre = null;
+        if (it.parentId !== null) { padre = porId.get(it.parentId); if (!padre) return false; }
+        if (it.type === "vod" && padre) return false;
+        if (it.type === "gameplay" && padre && padre.type !== "vod") return false;
+        if (it.type === "tiktok" && padre && padre.type === "tiktok") return false;
+        if (it.status > etapasPara(it.type, it.parentId !== null).length) return false;
+      }
+    }
+    return true;
+  } catch { return false; }
+}
+
+/* Lee copias anteriores sin cifrar ({games, items}): extrae solo campos
+   permitidos, ajusta estados fuera de rango y omite huérfanos. Informa de
+   todo lo que cambió. Si el esquema no se reconoce, lanza y detiene. */
+function normalizarLegado(o) {
+  const fallo = () => new ErrSync("esquema", "Esquema desconocido: se detuvo la importación");
+  if (!esObj(o) || !Array.isArray(o.games) || !esObj(o.items)) throw fallo();
+  const aj = { camposDescartados: 0, estadosAjustados: 0, huerfanos: 0, juegosSinLista: 0, listasSinJuego: 0 };
+  aj.camposDescartados += Object.keys(o).filter(k => k !== "games" && k !== "items").length;
+  const games = [];
+  const ids = new Set();
+  for (const g of o.games) {
+    if (!esObj(g)) throw fallo();
+    const n = { id: g.id, name: g.name, color: g.color };
+    if (typeof g.archived === "boolean") n.archived = g.archived;
+    aj.camposDescartados += Object.keys(g).filter(k => !["id", "name", "color", "archived"].includes(k)).length;
+    games.push(n);
+    if (typeof g.id === "string") ids.add(g.id);
+  }
+  const items = {};
+  for (const g of games) {
+    const lista = Array.isArray(o.items[g.id]) ? o.items[g.id] : (aj.juegosSinLista++, []);
+    items[g.id] = [];
+    for (const it of lista) {
+      if (!esObj(it)) throw fallo();
+      const n = { id: it.id, type: it.type, label: it.label, parentId: it.parentId === undefined ? null : it.parentId, status: it.status };
+      const perm = ["id", "type", "label", "parentId", "status"];
+      if (it.type === "gameplay") {
+        perm.push("episode", "playlist");
+        if (typeof it.episode === "string") n.episode = it.episode;
+        if (typeof it.playlist === "string") n.playlist = it.playlist;
+      }
+      aj.camposDescartados += Object.keys(it).filter(k => !perm.includes(k)).length;
+      items[g.id].push(n);
+    }
+  }
+  aj.listasSinJuego = Object.keys(o.items).filter(k => !ids.has(k)).length;
+  for (const gid of Object.keys(items)) {
+    // omitir huérfanos (su padre ya no existe) junto con sus descendientes
+    let cambio = true;
+    while (cambio) {
+      cambio = false;
+      const vivos = new Set(items[gid].map(i => i.id));
+      const antes = items[gid].length;
+      items[gid] = items[gid].filter(i => i.parentId === null || vivos.has(i.parentId));
+      if (items[gid].length !== antes) { aj.huerfanos += antes - items[gid].length; cambio = true; }
+    }
+    for (const it of items[gid]) {
+      if (typeof it.type === "string" && ["vod", "gameplay", "tiktok"].includes(it.type) &&
+          Number.isSafeInteger(it.status) && it.status >= 0) {
+        const max = etapasPara(it.type, it.parentId !== null).length;
+        if (it.status > max) { it.status = max; aj.estadosAjustados++; }
+      }
+    }
+  }
+  const data = { games, items };
+  if (validarDatos(data) !== true) throw fallo();
+  return { data, ajustes: aj };
+}
+
+/* ---------------------------------------------------------------------
+   Utilidades
+   --------------------------------------------------------------------- */
+const clonar = (x) => JSON.parse(JSON.stringify(x));
+
+function canon(v) {
+  if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
+  if (v && typeof v === "object")
+    return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  return JSON.stringify(v);
+}
+
+function aBase64(bytes) {
+  let t = "";
+  for (let i = 0; i < bytes.length; i += 8192) t += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(t);
+}
+
+function resumenDe(d) {
+  return { juegos: d.games.length, elementos: Object.values(d.items).reduce((a, l) => a + l.length, 0) };
+}
+const datosVacios = (d) => d.games.length === 0 && Object.keys(d.items).length === 0;
+
+function errorDeCripto(e) {
+  if (e instanceof ErrSync) return e;
+  const m = e && e.message;
+  if (m === "Frase incorrecta o copia dañada") return new ErrSync("frase", "Frase incorrecta o copia dañada. Revisa la frase y el origen.");
+  if (m === "Formato incompatible") return new ErrSync("formato", "El archivo no tiene el formato esperado.");
+  if (m === "Aplicación, versión o datos incompatibles") return new ErrSync("version", "Copia de otra aplicación, de una versión futura o con datos incompatibles. No se modificó.");
+  if (m === "Posible credencial en los datos") return new ErrSync("credencial", "Se detectó una posible credencial en los datos. No se envió ni exportó nada.");
+  if (m === "Copia demasiado grande" || m === "Copia incompleta o demasiado grande") return new ErrSync("grande", "La copia supera el límite del perfil. Usa un respaldo local completo.");
+  if (m && m.startsWith("Usa una frase")) return new ErrSync("frase-debil", m);
+  return new ErrSync("ilegible", "La copia está dañada o no se puede leer.");
+}
+
+function validarFrase(frase, token) {
+  const f = typeof frase === "string" ? frase.trim() : "";
+  if (f.length < 12 || f === token || /^(gh[pousr]_|github_pat_)/i.test(f))
+    throw new ErrSync("frase-debil", "Usa una frase de al menos 12 caracteres distinta del token.");
+}
+
+function validarToken(token) {
+  if (typeof token !== "string" || !/^[\x21-\x7e]{20,255}$/.test(token))
+    throw new ErrSync("token", "Introduce un token de GitHub válido.");
+}
+
+/* ---------------------------------------------------------------------
+   Motor
+   --------------------------------------------------------------------- */
+function crearMotor(env) {
+  const utf8 = new TextEncoder();
+  const cripto = crearCifrado({ appName: PERFIL.appName, campo: PERFIL.campo, version: PERFIL.version, validar: validarDatos });
+  const ahora = () => env.now();
+  const iso = (t) => new Date(t === undefined ? ahora() : t).toISOString();
+  const oyentes = new Set();
+  const sesion = { token: null, frase: null };
+  const rt = {
+    enCurso: false, pendiente: false, conflicto: null, conflictoDatos: null,
+    confirmacion: null, error: null, offline: false, sinGuardar: false,
+    soloMemoria: false, aviso: null, migracion: null, sesionId: 0, datosRev: 0, renovar: null
+  };
+  const ctls = new Set();
+  let S = null, tEdicion = null, tReintento = null;
+  const bitacora = [];
+  const tabId = env.tabId || ("t" + Math.random().toString(36).slice(2));
+
+  function registrar(etapa, codigo) {
+    bitacora.push({ etapa, at: iso(), codigo: codigo || "ok" });
+    if (bitacora.length > 50) bitacora.shift();
+  }
+
+  const alm = {
+    leer(k) { try { return env.storage.getItem(k); } catch { return undefined; } },
+    escribir(k, v) { try { env.storage.setItem(k, v); return true; } catch { return false; } },
+    borrar(k) { try { env.storage.removeItem(k); } catch { /* sin efecto */ } }
+  };
+
+  const criptoDisponible = () => !!(env.crypto && env.crypto.subtle && env.crypto.getRandomValues);
+
+  /* ---------- estado local ---------- */
+  function estadoNuevo() {
+    return {
+      __metadata: { appName: PERFIL.appName, version: PERFIL.version, lastModified: iso(), lastSync: null },
+      __credentials: { gistId: null, token: null },
+      __syncStatus: { dataChanged: false, isSyncing: false, lastError: null, retryCount: 0, nextRetryAt: null, base: null, revision: 0 },
+      data: { games: [], items: {} }
+    };
+  }
+
+  const FECHA_OK = (s) => typeof s === "string" && Number.isFinite(Date.parse(s));
+  const GIST_ID = /^[a-f0-9]{20,64}$/i;
+
+  function validarEstadoLocal(o) {
+    if (!esObj(o) || Object.keys(o).sort().join() !== "__credentials,__metadata,__syncStatus,data") return false;
+    const m = o.__metadata, c = o.__credentials, s = o.__syncStatus;
+    if (!esObj(m) || m.appName !== PERFIL.appName || m.version !== PERFIL.version || !FECHA_OK(m.lastModified) ||
+        !(m.lastSync === null || FECHA_OK(m.lastSync))) return false;
+    if (!esObj(c) || !(c.gistId === null || (typeof c.gistId === "string" && GIST_ID.test(c.gistId))) || c.token !== null) return false;
+    if (!esObj(s) || typeof s.dataChanged !== "boolean" || typeof s.isSyncing !== "boolean" ||
+        !Number.isSafeInteger(s.retryCount) || s.retryCount < 0 ||
+        !(s.nextRetryAt === null || FECHA_OK(s.nextRetryAt)) ||
+        !(s.base === null || typeof s.base === "string") ||
+        !Number.isSafeInteger(s.revision) || s.revision < 0 ||
+        !(s.lastError === null || esObj(s.lastError))) return false;
+    return validarDatos(o.data) === true;
+  }
+
+  function guardar() {
+    if (rt.soloMemoria) return false;
+    S.__credentials.token = null;
+    if (!alm.escribir(K.estado, JSON.stringify(S))) { rt.sinGuardar = true; return false; }
+    rt.sinGuardar = false;
+    return true;
+  }
+
+  function aislar(crudo) {
+    return alm.escribir(K.aislado + ":" + iso(), crudo);
+  }
+
+  function iniciar() {
+    rt.aviso = null;
+    const crudo = alm.leer(K.estado);
+    if (crudo === undefined) {
+      S = estadoNuevo(); rt.soloMemoria = true; rt.sinGuardar = true;
+      rt.aviso = { tipo: "sin-almacenamiento", mensaje: "El almacenamiento local no está disponible. Trabaja con cuidado y exporta tus datos." };
+    } else if (crudo === null) {
+      S = estadoNuevo(); guardar();
+    } else {
+      let o = null;
+      try { o = JSON.parse(crudo); } catch { o = null; }
+      const vFutura = esObj(o) && esObj(o.__metadata) && o.__metadata.appName === PERFIL.appName &&
+        Number.isSafeInteger(o.__metadata.version) && o.__metadata.version > PERFIL.version;
+      if (vFutura) {
+        S = estadoNuevo(); rt.soloMemoria = true;
+        rt.aviso = { tipo: "version-futura", mensaje: "La copia local es de una versión más nueva de la aplicación. No se modificó y la sincronización está desactivada." };
+      } else if (validarEstadoLocal(o)) {
+        S = o;
+        if (S.__syncStatus.isSyncing) { S.__syncStatus.isSyncing = false; guardar(); }
+      } else {
+        const aislada = aislar(crudo);
+        S = estadoNuevo();
+        const id = esObj(o) && esObj(o.__credentials) && typeof o.__credentials.gistId === "string" && GIST_ID.test(o.__credentials.gistId) ? o.__credentials.gistId : null;
+        S.__credentials.gistId = id;
+        if (aislada) {
+          guardar();
+          rt.aviso = { tipo: "estado-danado", mensaje: "El estado local estaba dañado. Se conservó una copia aislada y se inició vacío. No se enviará nada hasta que restaures una copia o descargues la remota con confirmación." };
+        } else {
+          rt.soloMemoria = true; rt.sinGuardar = true;
+          rt.aviso = { tipo: "estado-danado", mensaje: "El estado local estaba dañado y no hubo espacio para aislarlo. Se dejó intacto y se inició vacío sin guardar." };
+        }
+      }
+    }
+    rt.datosRev++;
+    emitir();
+    arrancarPendientes();
+    return estado();
+  }
+
+  function arrancarPendientes() {
+    if (!S.__credentials.gistId || !sesion.token || !sesion.frase) return;
+    const t = S.__syncStatus.nextRetryAt ? Date.parse(S.__syncStatus.nextRetryAt) - ahora() : null;
+    if (t !== null) programarReintento(Math.max(0, t), false);
+    else if (S.__syncStatus.dataChanged || !S.__syncStatus.base) sincronizar({ auto: true });
+  }
+
+  function recargarDesdeAlmacenamiento() {
+    if (rt.soloMemoria || rt.enCurso) return false;
+    const crudo = alm.leer(K.estado);
+    if (typeof crudo !== "string") return false;
+    let o; try { o = JSON.parse(crudo); } catch { return false; }
+    if (!validarEstadoLocal(o)) return false;
+    S = o; rt.datosRev++; emitir();
+    return true;
+  }
+
+  /* ---------- notificaciones ---------- */
+  function emitir() {
+    const e = estado();
+    for (const f of oyentes) { try { f(e); } catch { /* un oyente no detiene al resto */ } }
+  }
+  function suscribir(f) { oyentes.add(f); return () => oyentes.delete(f); }
+
+  function estado() {
+    const st = S.__syncStatus, id = S.__credentials.gistId;
+    let clave, detalle = "";
+    if (rt.enCurso) { clave = "syncing"; detalle = "Comparando con GitHub…"; }
+    else if (rt.conflicto) { clave = "conflict"; detalle = "Hay versiones distintas. Revisa ambas y elige qué conservar."; }
+    else if (!id) { clave = "local"; detalle = "Los datos solo se guardan en este dispositivo."; }
+    else if (!sesion.token || !sesion.frase) { clave = "locked"; detalle = rt.error ? rt.error.mensaje : "Introduce el token y la frase para sincronizar."; }
+    else if (rt.error && !rt.error.transitorio) { clave = "error"; detalle = rt.error.mensaje; }
+    else if (rt.offline || (rt.error && rt.error.transitorio) || !env.online()) { clave = "offline"; detalle = rt.error ? rt.error.mensaje : "No se pudo comprobar la copia remota."; }
+    else if (rt.confirmacion) { clave = "pending"; detalle = "Confirma la descarga de la copia remota."; }
+    else if (st.dataChanged || !st.base) { clave = "pending"; detalle = st.dataChanged ? "Cambios guardados en el dispositivo; falta confirmarlos en GitHub." : "Falta la primera comprobación."; }
+    else { clave = "synced"; detalle = "Ambas copias coincidían en la última comprobación."; }
+    const etiquetas = { local: "Solo local", locked: "Bloqueado", pending: "Pendiente", offline: "Sin conexión", syncing: "Sincronizando", synced: "Sincronizado", conflict: "Conflicto", error: "Error" };
+    return {
+      clave, etiqueta: etiquetas[clave], detalle,
+      vinculado: !!id, gistId: id, pendientes: st.dataChanged,
+      ultimaComprobacion: S.__metadata.lastSync, proximoIntento: st.nextRetryAt,
+      reintentos: st.retryCount, errorManual: !!(rt.error && rt.error.manual),
+      sinGuardar: rt.sinGuardar, soloMemoria: rt.soloMemoria, aviso: rt.aviso,
+      conflicto: rt.conflicto, confirmacion: rt.confirmacion,
+      datosRev: rt.datosRev, sesionAbierta: !!(sesion.token && sesion.frase),
+      hayToken: !!sesion.token, hayFrase: !!sesion.frase,
+      cifradoDisponible: criptoDisponible()
+    };
+  }
+
+  const datos = () => S.data;
+
+  function registrarEdicion() {
+    S.__metadata.lastModified = iso();
+    S.__syncStatus.revision += 1;
+    S.__syncStatus.dataChanged = true;
+    guardar();
+    programarEdicion(ESPERA_EDICION_MS);
+    emitir();
+  }
+
+  /* ---------- temporizadores ---------- */
+  function programarEdicion(ms) {
+    if (tEdicion) { env.clearTimeout(tEdicion); tEdicion = null; }
+    if (!S.__credentials.gistId) return;
+    tEdicion = env.setTimeout(() => { tEdicion = null; sincronizar({ auto: true }); }, ms);
+  }
+  function programarReintento(ms, persistir = true) {
+    if (tReintento) { env.clearTimeout(tReintento); tReintento = null; }
+    if (persistir) { S.__syncStatus.nextRetryAt = iso(ahora() + ms); guardar(); }
+    tReintento = env.setTimeout(() => { tReintento = null; sincronizar({ auto: true }); }, ms);
+  }
+  function cancelarTimers() {
+    if (tEdicion) { env.clearTimeout(tEdicion); tEdicion = null; }
+    if (tReintento) { env.clearTimeout(tReintento); tReintento = null; }
+  }
+
+  /* ---------- red (GitHub) ---------- */
+  function esperaDeLimite(h) {
+    if (h.ra) {
+      const n = Number(h.ra);
+      if (Number.isFinite(n)) return Math.max(1000, n * 1000);
+      const f = Date.parse(h.ra);
+      if (Number.isFinite(f)) return Math.max(1000, f - ahora());
+    }
+    if (h.reset && Number.isFinite(Number(h.reset))) return Math.max(1000, Number(h.reset) * 1000 - ahora());
+    return null;
+  }
+
+  async function gh(metodo, ruta, cuerpo, op) {
+    op = op || {};
+    const token = op.token || sesion.token;
+    if (!token) throw new ErrSync("bloqueado", "Hace falta el token.");
+    if (rt.renovar) rt.renovar();
+    const sid = rt.sesionId;
+    const ctl = new env.AbortController();
+    ctls.add(ctl);
+    let vencido = false;
+    const tm = env.setTimeout(() => { vencido = true; ctl.abort(); }, TIMEOUT_MS);
+    const desconocido = metodo !== "GET";
+    let r;
+    try {
+      const res = await env.fetch("https://api.github.com" + ruta, {
+        method: metodo,
+        headers: Object.assign({
+          Authorization: "Bearer " + token,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28"
+        }, cuerpo != null ? { "Content-Type": "application/json" } : {}),
+        body: cuerpo != null ? JSON.stringify(cuerpo) : undefined,
+        signal: ctl.signal
+      });
+      const h = (n) => { try { return res.headers && res.headers.get ? res.headers.get(n) : null; } catch { return null; } };
+      r = { status: res.status, ok: res.ok, h: { ra: h("retry-after"), rem: h("x-ratelimit-remaining"), reset: h("x-ratelimit-reset"), scopes: h("x-oauth-scopes") } };
+      if (res.ok) { try { r.datos = await res.json(); } catch { r.ilegible = true; } }
+      else { try { r.texto = String(await res.text()).slice(0, 300); } catch { r.texto = ""; } }
+    } catch {
+      if (sid !== rt.sesionId) throw new ErrSync("cancelado", "Operación cancelada.");
+      if (vencido) throw new ErrSync("timeout", "GitHub tardó demasiado en responder.", { desconocido });
+      if (!env.online()) throw new ErrSync("sin-red", "Sin conexión.", { desconocido });
+      throw new ErrSync("sin-respuesta", "No se pudo contactar con GitHub.", { desconocido });
+    } finally {
+      env.clearTimeout(tm);
+      ctls.delete(ctl);
+    }
+    if (sid !== rt.sesionId) throw new ErrSync("cancelado", "Operación cancelada.");
+    if (r.ok) {
+      if (r.ilegible) throw new ErrSync("respuesta", "Respuesta ilegible de GitHub.", { desconocido });
+      return op.completo ? { datos: r.datos, scopes: r.h.scopes } : r.datos;
+    }
+    const s = r.status;
+    if (s === 401) throw new ErrSync("auth", "El token no es válido o fue revocado.");
+    if (s === 403 || s === 429) {
+      const limite = s === 429 || r.h.rem === "0" || r.h.ra != null || /rate limit|abuse/i.test(r.texto || "");
+      if (limite) throw new ErrSync("limite", "Límite de GitHub alcanzado.", { esperaMs: esperaDeLimite(r.h) });
+      throw new ErrSync("permisos", "El token no tiene permiso para esto (se necesita acceso a Gists). No se creó nada nuevo.");
+    }
+    if (s === 404) throw new ErrSync("no-encontrado", "No se encontró el Gist o el token no tiene acceso. No se creó otro.");
+    if (s === 422) throw new ErrSync("solicitud", "GitHub rechazó la estructura de la solicitud. No se reintentó.");
+    if (s >= 500) throw new ErrSync("temporal", "GitHub no está disponible por ahora.", { desconocido });
+    throw new ErrSync("solicitud", "GitHub rechazó la solicitud (código " + s + ").");
+  }
+
+  function verificarGist(g, id) {
+    if (!esObj(g) || typeof g.id !== "string" || g.id.toLowerCase() !== id.toLowerCase())
+      throw new ErrSync("gist-invalido", "El Gist devuelto no coincide con el vinculado.");
+    if (g.public !== false) throw new ErrSync("gist-invalido", "El Gist es público; se rechazó por seguridad.");
+    if (g.truncated === true) throw new ErrSync("gist-invalido", "La respuesta del Gist está truncada.");
+    if (!esObj(g.files)) throw new ErrSync("gist-invalido", "El Gist no contiene archivos legibles.");
+    const nombres = Object.keys(g.files);
+    if (nombres.length < 1 || nombres.length > MAX_ARCHIVOS) throw new ErrSync("gist-invalido", "El Gist tiene un número de archivos no válido.");
+    const files = {};
+    for (const n of nombres) {
+      const f = g.files[n];
+      if (!NOMBRE_REMOTO.test(n)) throw new ErrSync("gist-invalido", "El Gist contiene archivos ajenos a esta aplicación.");
+      if (!esObj(f) || f.truncated === true || typeof f.content !== "string") throw new ErrSync("gist-invalido", "Un archivo del Gist está incompleto o truncado.");
+      files[n] = { content: f.content };
+    }
+    return files;
+  }
+
+  async function leerGist(id) {
+    const g = await gh("GET", "/gists/" + id);
+    return { files: verificarGist(g, id), actualizado: typeof g.updated_at === "string" ? g.updated_at : null };
+  }
+
+  async function huella(files) {
+    const lista = Object.keys(files).sort().map(n => ({ name: n, content: files[n].content }));
+    const buf = await env.crypto.subtle.digest("SHA-256", utf8.encode(JSON.stringify(lista)));
+    return aBase64(new Uint8Array(buf));
+  }
+
+  async function descifrarArchivo(contenido, frase) {
+    try { return await cripto.descifrar(contenido, frase === undefined ? sesion.frase : frase, sesion.token); }
+    catch (e) { throw errorDeCripto(e); }
+  }
+  async function cifrarDatos(d, frase) {
+    if (validarDatos(d) !== true) throw new ErrSync("datos-locales", "Los datos locales no superan la validación. Restaura un respaldo o revisa la importación.");
+    try { return await cripto.cifrar(d, frase === undefined ? sesion.frase : frase, sesion.token); }
+    catch (e) { throw errorDeCripto(e); }
+  }
+
+  async function leerRemoto(id, frase) {
+    const { files, actualizado } = await leerGist(id);
+    const copias = [];
+    for (const nombre of Object.keys(files).sort())
+      copias.push({ nombre, data: await descifrarArchivo(files[nombre].content, frase) });
+    return { files, hash: await huella(files), copias, actualizado };
+  }
+
+  /* ---------- respaldos locales ---------- */
+  function leerRespaldos() {
+    const crudo = alm.leer(K.respaldos);
+    if (typeof crudo !== "string") return [];
+    try { const l = JSON.parse(crudo); return Array.isArray(l) ? l : []; } catch { return []; }
+  }
+  function respaldar(motivo, copias) {
+    const lista = leerRespaldos();
+    const entrada = {
+      id: env.uuid(), at: iso(), motivo,
+      copias: copias.map(c => ({ etiqueta: c.etiqueta, data: clonar(c.data) }))
+    };
+    lista.push(entrada);
+    while (lista.length > MAX_RESPALDOS) lista.shift();
+    if (!alm.escribir(K.respaldos, JSON.stringify(lista)))
+      throw new ErrSync("respaldo", "No se pudo conservar un respaldo local, así que no se sustituyó nada.");
+    return entrada.id;
+  }
+  function listarRespaldos() {
+    return leerRespaldos().filter(e => esObj(e) && Array.isArray(e.copias)).map(e => ({
+      id: e.id, at: e.at, motivo: e.motivo,
+      copias: e.copias.map(c => Object.assign({ etiqueta: c.etiqueta }, validarDatos(c.data) === true ? resumenDe(c.data) : { juegos: 0, elementos: 0 }))
+    })).reverse();
+  }
+  function datosRespaldo(id, indice) {
+    const e = leerRespaldos().find(x => x && x.id === id);
+    const c = e && e.copias && e.copias[indice];
+    if (!c || validarDatos(c.data) !== true) throw new ErrSync("respaldo", "Ese respaldo no está disponible o no es válido.");
+    return clonar(c.data);
+  }
+  function restaurarRespaldo(id, indice) {
+    const d = datosRespaldo(id, indice);
+    respaldar("antes-de-restaurar", [{ etiqueta: "local", data: S.data }]);
+    S.data = d;
+    rt.datosRev++;
+    registrarEdicion();
+  }
+
+  /* ---------- decisión (sección 4) ---------- */
+  function decidir(local, remoto, base, cambiado) {
+    if (remoto.copias.length !== 1) return { accion: "conflicto", motivo: "multiples" };
+    const iguales = canon(local) === canon(remoto.copias[0].data);
+    if (base === null) {
+      if (iguales) return { accion: "confirmar-coincidencia" };
+      if (datosVacios(local)) return { accion: "pedir-confirmacion-descarga" };
+      return { accion: "conflicto", motivo: "sin-base" };
+    }
+    if (remoto.hash === base) {
+      if (cambiado) return { accion: "subir" };
+      if (iguales) return { accion: "coincide" };
+      return { accion: "conflicto", motivo: "dudoso" };
+    }
+    if (iguales) return { accion: "confirmar-coincidencia" };
+    if (!cambiado) return { accion: "aplicar-remota" };
+    return { accion: "conflicto", motivo: "ambos-cambiaron" };
+  }
+
+  function marcarExito(hash, rev0, limpiar) {
+    const st = S.__syncStatus;
+    st.base = hash;
+    S.__metadata.lastSync = iso();
+    st.lastError = null; st.retryCount = 0; st.nextRetryAt = null;
+    if (limpiar && st.revision === rev0) st.dataChanged = false;
+    rt.error = null; rt.offline = false; rt.conflicto = null; rt.conflictoDatos = null; rt.confirmacion = null;
+    guardar();
+  }
+
+  function aplicarDatos(d, hash) {
+    S.data = clonar(d);
+    const st = S.__syncStatus;
+    st.base = hash; st.dataChanged = false; st.revision += 1;
+    st.lastError = null; st.retryCount = 0; st.nextRetryAt = null;
+    S.__metadata.lastModified = iso(); S.__metadata.lastSync = iso();
+    rt.datosRev++; rt.error = null; rt.offline = false; rt.conflicto = null; rt.conflictoDatos = null; rt.confirmacion = null;
+    guardar();
+  }
+
+  async function resolverDesconocido(id, nombre, contenido, hashPrevio) {
+    const { files } = await leerGist(id);
+    const n = Object.keys(files);
+    if (n.length === 1 && n[0] === nombre && files[nombre].content === contenido) return "escrito";
+    return (await huella(files)) === hashPrevio ? "no-escrito" : "cambio-externo";
+  }
+
+  async function subir(snap, rev0, remoto, frase) {
+    const id = S.__credentials.gistId;
+    const contenido = await cifrarDatos(snap, frase);
+    const nombre = "gameplay-tracker-" + env.uuid() + ".json";
+    const vigente = await leerGist(id);
+    if ((await huella(vigente.files)) !== remoto.hash) return "reintentar";
+    const cuerpo = { files: {} };
+    for (const n of Object.keys(remoto.files)) cuerpo.files[n] = null;
+    cuerpo.files[nombre] = { content: contenido };
+    registrar("escribir", "enviando");
+    try {
+      await gh("PATCH", "/gists/" + id, cuerpo);
+    } catch (e) {
+      if (e instanceof ErrSync && e.desconocido) {
+        const est = await resolverDesconocido(id, nombre, contenido, remoto.hash);
+        if (est === "no-escrito") throw e;
+        if (est === "cambio-externo") return "reintentar";
+      } else throw e;
+    }
+    const verif = await leerGist(id);
+    const nombres = Object.keys(verif.files);
+    if (nombres.length !== 1 || nombres[0] !== nombre || verif.files[nombre].content !== contenido)
+      throw new ErrSync("verificacion", "La copia remota no coincide tras escribir. Se conservaron tus datos locales.");
+    const dato = await descifrarArchivo(contenido, frase);
+    if (canon(dato) !== canon(snap)) throw new ErrSync("verificacion", "La copia remota no coincide tras escribir. Se conservaron tus datos locales.");
+    marcarExito(await huella(verif.files), rev0, true);
+    registrar("confirmar", "ok");
+    return "ok";
+  }
+
+  async function ciclo(forzar) {
+    const id = S.__credentials.gistId;
+    for (let pasada = 0; pasada < 5; pasada++) {
+      const rev0 = S.__syncStatus.revision;
+      const snap = clonar(S.data);
+      const cambiado = S.__syncStatus.dataChanged;
+      const remoto = await leerRemoto(id);
+      let dec = decidir(snap, remoto, S.__syncStatus.base, cambiado);
+      const f = pasada === 0 ? forzar : null;
+      if (f && f.hash === remoto.hash) {
+        if (f.tipo === "local") dec = { accion: "subir-forzado" };
+        else if (f.tipo === "remota" && remoto.copias[f.indice]) dec = { accion: "usar-remota", indice: f.indice };
+        else if (f.tipo === "descarga" && remoto.copias.length === 1) dec = { accion: "usar-remota", indice: 0 };
+      }
+      registrar("comparar", dec.accion);
+      switch (dec.accion) {
+        case "coincide": marcarExito(remoto.hash, rev0, false); return "sincronizado";
+        case "confirmar-coincidencia": marcarExito(remoto.hash, rev0, true); return "sincronizado";
+        case "subir":
+        case "subir-forzado": {
+          if (dec.accion === "subir-forzado")
+            respaldar("antes-de-conservar-local", [{ etiqueta: "local", data: snap }].concat(remoto.copias.map((c, i) => ({ etiqueta: "remota-" + (i + 1), data: c.data }))));
+          const r = await subir(snap, rev0, remoto, sesion.frase);
+          if (r === "reintentar") continue;
+          return "sincronizado";
+        }
+        case "aplicar-remota":
+          if (S.__syncStatus.revision !== rev0) continue;
+          respaldar("antes-de-aplicar-remota", [{ etiqueta: "local", data: snap }]);
+          aplicarDatos(remoto.copias[0].data, remoto.hash);
+          return "sincronizado";
+        case "usar-remota":
+          respaldar("antes-de-usar-remota", [{ etiqueta: "local", data: snap }].concat(remoto.copias.map((c, i) => ({ etiqueta: "remota-" + (i + 1), data: c.data }))));
+          aplicarDatos(remoto.copias[dec.indice].data, remoto.hash);
+          return "sincronizado";
+        case "pedir-confirmacion-descarga":
+          rt.conflicto = null; rt.conflictoDatos = null;
+          rt.confirmacion = { hash: remoto.hash, actualizado: remoto.actualizado, remoto: resumenDe(remoto.copias[0].data), local: resumenDe(snap) };
+          return "confirmacion";
+        case "conflicto":
+          rt.confirmacion = null;
+          rt.conflicto = {
+            motivo: dec.motivo, hash: remoto.hash, actualizado: remoto.actualizado,
+            local: Object.assign({ modificado: S.__metadata.lastModified }, resumenDe(snap)),
+            remotas: remoto.copias.map(c => Object.assign({ nombre: c.nombre }, resumenDe(c.data)))
+          };
+          rt.conflictoDatos = { local: snap, remotas: remoto.copias.map(c => c.data) };
+          return "conflicto";
+      }
+    }
+    throw new ErrSync("inestable", "El Gist sigue cambiando. Vuelve a intentarlo en unos minutos.");
+  }
+
+  /* ---------- coordinación entre pestañas ---------- */
+  async function conBloqueo(fn) {
+    const id = S.__credentials.gistId;
+    const nombre = "gameplay-tracker:sync:" + id;
+    if (env.locks && typeof env.locks.request === "function") {
+      return env.locks.request(nombre, { ifAvailable: true }, async (lock) => {
+        if (!lock) return { ocupado: true };
+        return { valor: await fn() };
+      });
+    }
+    const leer = () => { try { return JSON.parse(alm.leer(K.lease) || "null"); } catch { return null; } };
+    const l = leer();
+    if (l && l.tab !== tabId && l.hasta > ahora()) return { ocupado: true };
+    const renovar = () => alm.escribir(K.lease, JSON.stringify({ tab: tabId, hasta: ahora() + 30000 }));
+    if (!renovar()) return { ocupado: true };
+    const l2 = leer();
+    if (!l2 || l2.tab !== tabId) return { ocupado: true };
+    rt.renovar = renovar;
+    try { return { valor: await fn() }; }
+    finally { rt.renovar = null; const a = leer(); if (a && a.tab === tabId) alm.borrar(K.lease); }
+  }
+
+  /* ---------- sincronización ---------- */
+  async function sincronizar(opc) {
+    opc = opc || {};
+    if (opc.manual || opc.inmediato) { if (tEdicion) { env.clearTimeout(tEdicion); tEdicion = null; } }
+    if (!S.__credentials.gistId || rt.soloMemoria) { emitir(); return estado(); }
+    if (!sesion.token || !sesion.frase) { emitir(); return estado(); }
+    if (!criptoDisponible()) {
+      rt.error = { codigo: "sin-cripto", mensaje: "Este navegador no ofrece Web Crypto en un contexto seguro. La sincronización está bloqueada; sigue en modo local.", fatal: true };
+      emitir(); return estado();
+    }
+    if (rt.conflicto && opc.auto) return estado();
+    if (!env.online()) { rt.offline = true; emitir(); return estado(); }
+    if (rt.enCurso) { rt.pendiente = true; return estado(); }
+    if (opc.manual) { S.__syncStatus.retryCount = 0; S.__syncStatus.nextRetryAt = null; if (tReintento) { env.clearTimeout(tReintento); tReintento = null; } }
+    rt.enCurso = true; rt.offline = false; rt.error = null;
+    S.__syncStatus.isSyncing = true; guardar(); emitir();
+    const sid = rt.sesionId;
+    try {
+      const r = await conBloqueo(() => ciclo(opc.forzar));
+      if (r.ocupado) registrar("bloqueo", "ocupado");
+    } catch (e) {
+      if (sid === rt.sesionId) manejarError(e, "sincronizar");
+    } finally {
+      rt.enCurso = false;
+      S.__syncStatus.isSyncing = false;
+      guardar();
+      emitir();
+      if (rt.pendiente) { rt.pendiente = false; env.setTimeout(() => sincronizar({ auto: true }), 0); }
+    }
+    return estado();
+  }
+
+  function manejarError(e, etapa) {
+    const err = e instanceof ErrSync ? e : new ErrSync("interno", "Ocurrió un error inesperado.");
+    registrar(etapa, err.codigo);
+    const st = S.__syncStatus;
+    st.lastError = { stage: etapa, at: iso(), code: err.codigo };
+    if (err.codigo === "cancelado") { guardar(); return; }
+    const transitorio = ["timeout", "sin-respuesta", "temporal"].includes(err.codigo);
+    if (err.codigo === "sin-red" || (transitorio && !env.online())) {
+      rt.offline = true; rt.error = null;
+    } else if (transitorio) {
+      const n = st.retryCount;
+      if (n < REINTENTOS_MS.length) {
+        st.retryCount = n + 1;
+        programarReintento(REINTENTOS_MS[n]);
+        rt.error = { codigo: err.codigo, mensaje: "No se pudo comprobar GitHub. Reintentando en " + (REINTENTOS_MS[n] / 1000) + " s.", transitorio: true };
+      } else {
+        st.nextRetryAt = null;
+        rt.error = { codigo: err.codigo, mensaje: "No se pudo conectar tras varios intentos. Pulsa Sincronizar ahora para reintentar.", fatal: true, manual: true };
+      }
+    } else if (err.codigo === "limite") {
+      const ms = err.esperaMs != null ? Math.max(1000, err.esperaMs) : ESPERA_LIMITE_MIN_MS;
+      programarReintento(ms);
+      rt.error = { codigo: "limite", mensaje: "Límite de GitHub alcanzado. Se reintentará automáticamente a las " + new Date(ahora() + ms).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) + ".", fatal: false };
+    } else if (err.codigo === "auth") {
+      sesion.token = null;
+      alm.borrar(K.legToken);
+      rt.error = { codigo: "auth", mensaje: "El token no es válido o fue revocado. Introduce otro; tu vínculo y tus datos siguen intactos." };
+    } else if (err.codigo === "frase") {
+      sesion.frase = null;
+      rt.error = { codigo: "frase", mensaje: err.message };
+    } else {
+      rt.error = { codigo: err.codigo, mensaje: err.message, fatal: true };
+    }
+    guardar();
+  }
+
+  function alCambiarConexion() {
+    if (env.online()) {
+      rt.offline = false;
+      if (S.__credentials.gistId && sesion.token && sesion.frase) sincronizar({ inmediato: true });
+      else emitir();
+    } else { cancelarTimers(); emitir(); }
+  }
+
+  /* ---------- sesión ---------- */
+  function resolverToken(t) {
+    const token = (typeof t === "string" && t.trim()) ? t.trim() : alm.leer(K.legToken);
+    validarToken(token);
+    return token;
+  }
+
+  async function desbloquear(p) {
+    const token = resolverToken(p.token);
+    validarFrase(p.frase, token);
+    sesion.token = token; sesion.frase = p.frase; rt.error = null;
+    if (S.__credentials.gistId) return sincronizar({ inmediato: true });
+    emitir(); return estado();
+  }
+
+  function bloquear() {
+    rt.sesionId++;
+    for (const c of ctls) { try { c.abort(); } catch { /* ya cerrado */ } }
+    ctls.clear();
+    cancelarTimers();
+    sesion.token = null; sesion.frase = null;
+    rt.migracion = null; rt.conflictoDatos = null; rt.conflicto = null; rt.confirmacion = null;
+    rt.error = null; rt.offline = false;
+    emitir();
+  }
+
+  function desvincular() {
+    bloquear();
+    const st = S.__syncStatus;
+    S.__credentials.gistId = null;
+    st.base = null; st.retryCount = 0; st.nextRetryAt = null; st.lastError = null; st.dataChanged = false;
+    guardar(); emitir();
+  }
+
+  function retirarTokenGuardado() { alm.borrar(K.legToken); emitir(); }
+
+  /* ---------- conexión, creación y vinculación ---------- */
+  async function probarConexion(token) {
+    validarToken(token);
+    const u = await gh("GET", "/user", null, { token, completo: true });
+    const login = esObj(u.datos) && typeof u.datos.login === "string" ? u.datos.login : null;
+    if (!login) throw new ErrSync("respuesta", "GitHub no confirmó la cuenta.");
+    let accesoGists = true, motivo = null;
+    if (typeof u.scopes === "string" && !u.scopes.split(",").map(s => s.trim()).includes("gist")) { accesoGists = false; motivo = "El token no incluye el permiso gist."; }
+    if (accesoGists) {
+      try { await gh("GET", "/gists?per_page=1", null, { token }); }
+      catch (e) { if (e instanceof ErrSync && ["permisos", "no-encontrado", "auth"].includes(e.codigo)) { accesoGists = false; motivo = "El token no puede leer Gists."; } else throw e; }
+    }
+    return { cuenta: login, accesoGists, motivo };
+  }
+
+  async function buscarGistPorNombre(nombre) {
+    const lista = await gh("GET", "/gists?per_page=100");
+    if (!Array.isArray(lista)) throw new ErrSync("respuesta", "Respuesta ilegible de GitHub.");
+    const g = lista.find(x => esObj(x) && esObj(x.files) && Object.hasOwn(x.files, nombre));
+    return g && typeof g.id === "string" ? g.id : null;
+  }
+
+  async function crearCopiaNueva(p) {
+    if (S.__credentials.gistId) throw new ErrSync("ya-vinculado", "Ya hay un Gist vinculado. Desvincula primero.");
+    if (p.frase !== p.frase2) throw new ErrSync("frase-distinta", "Las dos frases no coinciden.");
+    if (!criptoDisponible()) throw new ErrSync("sin-cripto", "Este navegador no ofrece Web Crypto en un contexto seguro.");
+    const token = resolverToken(p.token);
+    validarFrase(p.frase, token);
+    if (rt.enCurso) throw new ErrSync("ocupado", "Hay una operación en curso.");
+    sesion.token = token; sesion.frase = p.frase; rt.error = null;
+    rt.enCurso = true; emitir();
+    const sid = rt.sesionId;
+    try {
+      const rev0 = S.__syncStatus.revision;
+      const snap = clonar(S.data);
+      const contenido = await cifrarDatos(snap, p.frase);
+      // ¿hubo una creación anterior con resultado desconocido?
+      const previa = alm.leer(K.creando);
+      let id = null, nombre = "gameplay-tracker-" + env.uuid() + ".json";
+      if (typeof previa === "string") {
+        let pr = null; try { pr = JSON.parse(previa); } catch { pr = null; }
+        if (pr && typeof pr.nombre === "string") {
+          const hallado = await buscarGistPorNombre(pr.nombre);
+          if (hallado) id = hallado;
+          else alm.borrar(K.creando);
+        }
+      }
+      if (!id) {
+        alm.escribir(K.creando, JSON.stringify({ nombre, at: iso() }));
+        let g;
+        try {
+          g = await gh("POST", "/gists", { public: false, description: "Tracker", files: { [nombre]: { content: contenido } } });
+        } catch (e) {
+          if (e instanceof ErrSync && e.desconocido) {
+            const hallado = await buscarGistPorNombre(nombre);
+            if (!hallado) throw new ErrSync(e.codigo, "No se confirmó la creación. Antes de crear otra, revisa tus Gists; la app lo comprobará de nuevo.", { desconocido: false });
+            id = hallado;
+          } else { alm.borrar(K.creando); throw e; }
+        }
+        if (!id) {
+          if (!esObj(g) || typeof g.id !== "string" || g.public !== false) throw new ErrSync("gist-invalido", "GitHub devolvió un Gist no válido o público.");
+          id = g.id;
+        }
+      } else {
+        nombre = null;
+      }
+      if (sid !== rt.sesionId) throw new ErrSync("cancelado", "Operación cancelada.");
+      S.__credentials.gistId = id; S.__syncStatus.base = null; guardar();
+      alm.borrar(K.creando);
+      // verificar lo creado
+      const verif = await leerGist(id);
+      const nombres = Object.keys(verif.files);
+      if (nombres.length !== 1) throw new ErrSync("verificacion", "La copia creada no se pudo verificar (ID " + id + "). Pulsa Sincronizar ahora.");
+      const dato = await descifrarArchivo(verif.files[nombres[0]].content, p.frase);
+      if (canon(dato) !== canon(snap)) throw new ErrSync("verificacion", "La copia creada no coincide con tus datos (ID " + id + "). Pulsa Sincronizar ahora.");
+      marcarExito(await huella(verif.files), rev0, true);
+      return { gistId: id };
+    } catch (e) {
+      if (e instanceof ErrSync && e.codigo !== "cancelado") { registrar("crear", e.codigo); S.__syncStatus.lastError = { stage: "crear", at: iso(), code: e.codigo }; guardar(); }
+      const idHecho = S.__credentials.gistId;
+      if (idHecho && e instanceof ErrSync && !String(e.message).includes(idHecho))
+        throw new ErrSync(e.codigo, e.message + " El Gist " + idHecho + " ya quedó vinculado; pulsa Sincronizar ahora para verificarlo.", { desconocido: false });
+      throw e;
+    } finally { rt.enCurso = false; emitir(); }
+  }
+
+  async function vincularExistente(p) {
+    if (S.__credentials.gistId) throw new ErrSync("ya-vinculado", "Ya hay un Gist vinculado. Desvincula primero.");
+    if (!criptoDisponible()) throw new ErrSync("sin-cripto", "Este navegador no ofrece Web Crypto en un contexto seguro.");
+    const token = resolverToken(p.token);
+    const id = typeof p.gistId === "string" ? p.gistId.trim().split("/").pop() : "";
+    if (!GIST_ID.test(id)) throw new ErrSync("id", "El ID del Gist no es válido.");
+    validarFrase(p.frase, token);
+    const prevT = sesion.token, prevF = sesion.frase;
+    sesion.token = token; sesion.frase = p.frase;
+    try { await leerRemoto(id); }
+    catch (e) { sesion.token = prevT; sesion.frase = prevF; throw e; }
+    S.__credentials.gistId = id; S.__syncStatus.base = null; S.__syncStatus.lastError = null; guardar();
+    rt.error = null;
+    return sincronizar({ inmediato: true });
+  }
+
+  function confirmarDescarga() {
+    if (!rt.confirmacion) return Promise.resolve(estado());
+    return sincronizar({ manual: true, forzar: { tipo: "descarga", hash: rt.confirmacion.hash } });
+  }
+  function resolverConflicto(eleccion) {
+    if (!rt.conflicto) return Promise.resolve(estado());
+    const f = eleccion === "local" ? { tipo: "local", hash: rt.conflicto.hash }
+      : { tipo: "remota", indice: Number(eleccion.remota) || 0, hash: rt.conflicto.hash };
+    return sincronizar({ manual: true, forzar: f });
+  }
+  function cancelarDecision() { /* el conflicto queda pendiente; la subida automática sigue detenida */ emitir(); }
+  function datosConflicto() {
+    if (!rt.conflictoDatos) return null;
+    return clonar(rt.conflictoDatos);
+  }
+
+  async function cambiarFrase(p) {
+    if (!S.__credentials.gistId) throw new ErrSync("sin-vinculo", "No hay un Gist vinculado.");
+    if (!sesion.token) throw new ErrSync("bloqueado", "Desbloquea la sesión primero.");
+    if (p.nueva !== p.nueva2) throw new ErrSync("frase-distinta", "Las dos frases nuevas no coinciden.");
+    validarFrase(p.nueva, sesion.token);
+    if (rt.enCurso) throw new ErrSync("ocupado", "Hay una operación en curso.");
+    rt.enCurso = true; emitir();
+    const sid = rt.sesionId;
+    try {
+      const r = await conBloqueo(async () => {
+        const id = S.__credentials.gistId;
+        const rev0 = S.__syncStatus.revision;
+        const snap = clonar(S.data);
+        const remoto = await leerRemoto(id, p.actual);
+        if (remoto.copias.length !== 1 || remoto.hash !== S.__syncStatus.base || S.__syncStatus.dataChanged ||
+            canon(remoto.copias[0].data) !== canon(snap))
+          throw new ErrSync("sincroniza-primero", "Sincroniza y resuelve cualquier diferencia antes de cambiar la frase.");
+        const res = await subir(snap, rev0, remoto, p.nueva);
+        if (res === "reintentar") throw new ErrSync("inestable", "El Gist cambió mientras tanto. Vuelve a intentarlo.");
+        return true;
+      });
+      if (r.ocupado) throw new ErrSync("ocupado", "Otra pestaña está sincronizando.");
+      if (sid === rt.sesionId) sesion.frase = p.nueva;
+      return true;
+    } finally { rt.enCurso = false; emitir(); }
+  }
+
+  /* ---------- exportación e importación ---------- */
+  function fraseTemporal() {
+    const b = env.crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function exportarCifrado(frase) {
+    const f = sesion.frase || frase;
+    try { return await cripto.cifrar(clonar(S.data), f, sesion.token); }
+    catch (e) { throw errorDeCripto(e); }
+  }
+
+  /* El validador de referencia es la única fuente de verdad: si los datos
+     superan cifrar() (esquema y filtro de credenciales), se puede exportar
+     en claro. "Copia demasiado grande" ocurre después de esas comprobaciones. */
+  async function validarConReferencia(d) {
+    try { await cripto.cifrar(d, fraseTemporal(), sesion.token); }
+    catch (e) { if (!(e && e.message === "Copia demasiado grande")) throw errorDeCripto(e); }
+  }
+
+  async function exportarLegible() {
+    const d = clonar(S.data);
+    await validarConReferencia(d);
+    return JSON.stringify({ __metadata: { appName: PERFIL.appName, version: PERFIL.version, lastSync: iso() }, data: d }, null, 2);
+  }
+
+  async function paqueteLegible(d) {
+    const c = clonar(d);
+    await validarConReferencia(c);
+    return JSON.stringify({ __metadata: { appName: PERFIL.appName, version: PERFIL.version, lastSync: iso() }, data: c }, null, 2);
+  }
+
+  async function importarPreparar(texto, frase) {
+    let o;
+    try { o = JSON.parse(String(texto)); } catch { throw new ErrSync("esquema", "El archivo no es JSON válido. Se detuvo la importación."); }
+    if (!esObj(o)) throw new ErrSync("esquema", "Esquema desconocido: se detuvo la importación.");
+    if (typeof o.format === "string") {
+      if (!frase) throw new ErrSync("necesita-frase", "Este archivo está cifrado: introduce la frase.");
+      const d = await descifrarArchivo(String(texto), frase);
+      return { origen: "cifrado", data: d, resumen: resumenDe(d), ajustes: null };
+    }
+    if (esObj(o.__metadata) && Object.hasOwn(o, "data")) {
+      const m = o.__metadata;
+      if (m.appName !== PERFIL.appName) throw new ErrSync("version", "El archivo pertenece a otra aplicación. Se detuvo la importación.");
+      if (Number.isSafeInteger(m.version) && m.version > PERFIL.version) throw new ErrSync("version", "El archivo es de una versión futura. Se conservó intacto.");
+      if (m.version !== PERFIL.version || !FECHA_OK(m.lastSync) || validarDatos(o.data) !== true) throw new ErrSync("esquema", "Esquema desconocido: se detuvo la importación.");
+      await validarConReferencia(clonar(o.data));
+      return { origen: "legible", data: clonar(o.data), resumen: resumenDe(o.data), ajustes: null };
+    }
+    if (Array.isArray(o.games) && esObj(o.items)) {
+      const n = normalizarLegado(o);
+      await validarConReferencia(clonar(n.data));
+      return { origen: "anterior", data: n.data, resumen: resumenDe(n.data), ajustes: n.ajustes };
+    }
+    throw new ErrSync("esquema", "Esquema desconocido: se detuvo la importación.");
+  }
+
+  function importarConfirmar(prep) {
+    if (!prep || validarDatos(prep.data) !== true) throw new ErrSync("esquema", "Los datos a importar no son válidos.");
+    respaldar("antes-de-importar", [{ etiqueta: "local", data: S.data }]);
+    S.data = clonar(prep.data);
+    rt.datosRev++;
+    registrarEdicion();
+  }
+
+  /* ---------- migración desde el manual 1.0 ---------- */
+  function legado() {
+    const yaMigrado = alm.leer(K.migrado);
+    const token = alm.leer(K.legToken);
+    const gist = alm.leer(K.legGist);
+    return {
+      hayToken: typeof token === "string" && token.length > 0,
+      gistId: typeof gist === "string" && gist.length > 0 ? gist : null,
+      migrado: typeof yaMigrado === "string" && yaMigrado.length > 0
+    };
+  }
+
+  async function migracionPreparar(p) {
+    if (S.__credentials.gistId) throw new ErrSync("ya-vinculado", "Desvincula el Gist actual antes de migrar.");
+    const token = resolverToken(p.token);
+    const id = typeof p.gistId === "string" ? p.gistId.trim().split("/").pop() : "";
+    if (!GIST_ID.test(id)) throw new ErrSync("id", "El ID del Gist anterior no es válido.");
+    const g = await gh("GET", "/gists/" + id, null, { token });
+    const f = esObj(g) && esObj(g.files) ? g.files[K.legArchivo] : null;
+    if (!esObj(f) || f.truncated === true || typeof f.content !== "string")
+      throw new ErrSync("esquema", "No se encontró una copia anterior reconocible en ese Gist.");
+    let o; try { o = JSON.parse(f.content); } catch { throw new ErrSync("esquema", "La copia anterior no es JSON válido. Se detuvo la migración."); }
+    if (esObj(o) && typeof o.format === "string") throw new ErrSync("ya-cifrado", "Esa copia ya está cifrada: usa Vincular existente.");
+    const n = normalizarLegado(o);
+    await validarConReferencia(clonar(n.data));
+    const iguales = canon(n.data) === canon(S.data);
+    rt.migracion = { data: n.data, token, gistAnterior: id, nuevoId: null };
+    return {
+      anterior: resumenDe(n.data), local: resumenDe(S.data), ajustes: n.ajustes,
+      localVacio: datosVacios(S.data), iguales
+    };
+  }
+
+  async function migracionEjecutar(p) {
+    const m = rt.migracion;
+    if (!m) throw new ErrSync("sin-preparar", "Prepara la migración primero.");
+    if (S.__credentials.gistId) throw new ErrSync("ya-vinculado", "Desvincula el Gist actual antes de migrar.");
+    if (p.frase !== p.frase2) throw new ErrSync("frase-distinta", "Las dos frases no coinciden.");
+    validarFrase(p.frase, m.token);
+    if (rt.enCurso) throw new ErrSync("ocupado", "Hay una operación en curso.");
+    const usarAnterior = p.usar !== "local";
+    const elegido = clonar(usarAnterior ? m.data : S.data);
+    rt.enCurso = true; emitir();
+    try {
+      const prevT = sesion.token, prevF = sesion.frase;
+      sesion.token = m.token; sesion.frase = p.frase;
+      try {
+        const contenido = await cifrarDatos(elegido, p.frase);
+        const nombre = "gameplay-tracker-" + env.uuid() + ".json";
+        if (usarAnterior && !datosVacios(S.data) && canon(S.data) !== canon(elegido))
+          respaldar("antes-de-migrar", [{ etiqueta: "local", data: S.data }]);
+        const g = await gh("POST", "/gists", { public: false, description: "Tracker", files: { [nombre]: { content: contenido } } });
+        if (!esObj(g) || typeof g.id !== "string" || g.public !== false) throw new ErrSync("gist-invalido", "GitHub devolvió un Gist no válido o público.");
+        m.nuevoId = g.id;
+        const verif = await leerGist(g.id);
+        const ns = Object.keys(verif.files);
+        if (ns.length !== 1 || ns[0] !== nombre) throw new ErrSync("verificacion", "No se pudo verificar el Gist nuevo (ID " + g.id + ").");
+        const dato = await descifrarArchivo(verif.files[nombre].content, p.frase);
+        if (canon(dato) !== canon(elegido)) throw new ErrSync("verificacion", "El Gist nuevo no coincide con los datos (ID " + g.id + ").");
+        // verificado: ahora sí se cambia el vínculo y se registra la base
+        const hash = await huella(verif.files);
+        S.data = clonar(elegido);
+        S.__credentials.gistId = g.id;
+        const st = S.__syncStatus;
+        st.base = hash; st.dataChanged = false; st.revision += 1; st.lastError = null; st.retryCount = 0; st.nextRetryAt = null;
+        S.__metadata.lastModified = iso(); S.__metadata.lastSync = iso();
+        rt.datosRev++; rt.error = null;
+        guardar();
+        alm.escribir(K.migrado, m.gistAnterior);
+        const anterior = m.gistAnterior;
+        rt.migracion = null;
+        return { gistId: g.id, gistAnterior: anterior };
+      } catch (e) {
+        sesion.token = prevT; sesion.frase = prevF;
+        if (m.nuevoId && e instanceof ErrSync && !String(e.message).includes(m.nuevoId))
+          throw new ErrSync(e.codigo, e.message + " Se creó el Gist " + m.nuevoId + " pero no se verificó; tu vínculo anterior sigue intacto y no se subirá nada automáticamente.", { desconocido: false });
+        throw e;
+      }
+    } finally { rt.enCurso = false; emitir(); }
+  }
+
+  return {
+    iniciar, estado, datos, suscribir, registrarEdicion, sincronizar, probarConexion,
+    crearCopiaNueva, vincularExistente, desbloquear, bloquear, desvincular,
+    confirmarDescarga, resolverConflicto, cancelarDecision, datosConflicto, cambiarFrase,
+    exportarCifrado, exportarLegible, paqueteLegible, importarPreparar, importarConfirmar,
+    listarRespaldos, datosRespaldo, restaurarRespaldo,
+    legado, migracionPreparar, migracionEjecutar, retirarTokenGuardado,
+    alCambiarConexion, recargarDesdeAlmacenamiento,
+    bitacora: () => bitacora.slice(),
+    _interno: { S: () => S, sesion, rt }
+  };
+}
+
+</script>
+<script id="app">
+/* =====================================================================
+   Interfaz · Bohork Tracker
+   ===================================================================== */
+const PALETTE = ["#D85A30", "#7F77DD", "#D4537E", "#1D9E75", "#BA7517", "#378ADD"];
+
+function crearAlmacen() {
+  try { const a = window.localStorage; a.getItem("gameplay-tracker:probe"); return a; }
+  catch { return { getItem() { throw new Error("sin almacenamiento"); }, setItem() { throw new Error("sin almacenamiento"); }, removeItem() { throw new Error("sin almacenamiento"); } }; }
+}
+function uuidSeguro() {
+  if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const x = Array.from(b, v => v.toString(16).padStart(2, "0")).join("");
+  return x.slice(0, 8) + "-" + x.slice(8, 12) + "-" + x.slice(12, 16) + "-" + x.slice(16, 20) + "-" + x.slice(20);
+}
+
+const motor = crearMotor({
+  storage: crearAlmacen(),
+  fetch: (u, i) => window.fetch(u, i),
+  now: () => Date.now(),
+  setTimeout: (f, ms) => window.setTimeout(f, ms),
+  clearTimeout: (t) => window.clearTimeout(t),
+  locks: navigator.locks || null,
+  online: () => navigator.onLine !== false,
+  uuid: uuidSeguro,
+  crypto: window.crypto,
+  AbortController: window.AbortController
+});
+
+const D = () => motor.datos();
+const stagesFor = etapasPara;
+const collapsed = new Set();
+let activeGame = null;
+let ultimaRev = -1;
+
+function editado() { motor.registrarEdicion(); }
+function uid() { return Math.random().toString(36).slice(2, 9); }
+
+/* ---------- helpers de DOM ---------- */
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (props || {})) {
+    const v = props[k];
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e[k] = v;
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) {
+    if (c == null || c === false) continue;
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+const raizModal = () => document.getElementById("modalRoot");
+const fmt = (iso) => { try { return new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" }); } catch { return String(iso); } };
+const fmtHora = (iso) => { try { return new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return String(iso); } };
+const msgError = (e) => (e && e.name === "ErrSync" && e.message) ? e.message : "Ocurrió un error inesperado.";
+const fechaArchivo = () => new Date().toISOString().slice(0, 10);
+
+function dialogo(titulo, cuerpo, acciones, ancho) {
+  return new Promise(res => {
+    const bg = h("div", { class: "modal-bg" });
+    const m = h("div", { class: "modal" + (ancho ? " wide" : "") }, h("h3", null, titulo), ...[].concat(cuerpo || []));
+    const fila = h("div", { class: "row wrap" });
+    const cerrar = (v) => { bg.remove(); res(v); };
+    acciones.forEach(a => fila.append(h("button", { class: a.clase || "", onclick: () => cerrar(a.valor) }, a.texto)));
+    m.append(fila); bg.append(m); raizModal().append(bg);
   });
-  if(!r.ok) throw new Error('No se pudo crear el gist ('+r.status+')');
-  const g=await r.json();
-  return g.id;
 }
 
-async function loadAll(){
-  const token=getToken(), gid=getGistId();
-  if(!token||!gid){
-    openSettings();
-    setStatus('conecta tu gist para empezar');
+function dialogoCampos(titulo, intro, campos, acciones) {
+  return new Promise(res => {
+    const bg = h("div", { class: "modal-bg" });
+    const m = h("div", { class: "modal" }, h("h3", null, titulo), ...[].concat(intro || []));
+    const inputs = {};
+    campos.forEach(c => {
+      const inp = h("input", { type: c.type || "text", autocomplete: "off", placeholder: c.placeholder || "", value: c.valor || "" });
+      inputs[c.id] = inp;
+      m.append(h("label", null, c.label), inp);
+      if (c.hint) m.append(h("div", { class: "hint" }, c.hint));
+    });
+    const fila = h("div", { class: "row wrap" });
+    const cerrar = (v, valida) => {
+      const datos = {};
+      Object.keys(inputs).forEach(k => { datos[k] = inputs[k].value; });
+      bg.remove(); res({ valor: v, datos: valida ? datos : null });
+    };
+    acciones.forEach(a => fila.append(h("button", { class: a.clase || "", onclick: () => cerrar(a.valor, a.valida) }, a.texto)));
+    m.append(fila); bg.append(m); raizModal().append(bg);
+  });
+}
+
+const aviso = (titulo, texto) => dialogo(titulo, h("p", { class: "p" }, texto), [{ texto: "Entendido", valor: true, clase: "primary" }]);
+const errorDialogo = (e) => aviso("No se completó", msgError(e));
+
+function descargar(nombre, texto) {
+  const url = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
+  const a = h("a", { href: url, download: nombre });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/* ---------- edición de datos ---------- */
+function reorderFromDom(gid, containerEl, itemType, parentId) {
+  const ids = Array.from(containerEl.children).map(el => el.dataset.id);
+  const arr = D().items[gid];
+  const groupIndices = [];
+  arr.forEach((it, idx) => { if (it.type === itemType && it.parentId === parentId) groupIndices.push(idx); });
+  if (!groupIndices.length) return;
+  const firstIdx = groupIndices[0];
+  const byId = {};
+  groupIndices.forEach(idx => { byId[arr[idx].id] = arr[idx]; });
+  const nuevos = ids.map(id => byId[id]).filter(Boolean);
+  for (let i = arr.length - 1; i >= 0; i--) { if (arr[i].type === itemType && arr[i].parentId === parentId) arr.splice(i, 1); }
+  arr.splice(firstIdx, 0, ...nuevos);
+  editado();
+}
+
+function makeSortable(containerEl, gid, itemType, parentId) {
+  if (!window.Sortable) return;
+  Sortable.create(containerEl, {
+    handle: ".drag-handle", animation: 150, ghostClass: "drag-ghost",
+    onEnd: () => reorderFromDom(gid, containerEl, itemType, parentId)
+  });
+}
+
+function dragHandle() {
+  return h("span", { class: "drag-handle", title: "arrastrar para reordenar", style: "cursor:grab;color:#ccc;font-size:12px;letter-spacing:-2px;margin-right:4px;user-select:none" }, "⋮⋮");
+}
+
+function hexToRgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+}
+
+function addItem(type, parentId, extra) {
+  const gid = activeGame;
+  D().items[gid].push(Object.assign({ id: uid(), type, parentId, status: 0 }, extra));
+  editado(); render();
+}
+
+/* Borra el elemento y todos sus descendientes (evita referencias huérfanas). */
+function deleteItem(gid, id) {
+  const lista = D().items[gid];
+  const borrar = new Set([id]);
+  let crecio = true;
+  while (crecio) {
+    crecio = false;
+    for (const it of lista) {
+      if (!borrar.has(it.id) && it.parentId && borrar.has(it.parentId)) { borrar.add(it.id); crecio = true; }
+    }
+  }
+  D().items[gid] = lista.filter(i => !borrar.has(i.id));
+  editado(); render();
+}
+
+/* ---------- render del tracker ---------- */
+function render() {
+  const tabs = document.getElementById("gametabs");
+  tabs.innerHTML = "";
+  const games = D().games, items = D().items;
+  const visible = games.filter(g => !g.archived);
+  if (visible.length && !visible.find(g => g.id === activeGame)) activeGame = visible[0].id;
+  if (!visible.length) activeGame = null;
+  visible.forEach(g => {
+    const b = h("button", { class: "gametab" + (g.id === activeGame ? " active" : ""), style: "background:" + g.color, onclick: () => { activeGame = g.id; render(); } }, g.name);
+    tabs.append(b);
+  });
+  tabs.append(h("button", { class: "addgame", onclick: showNewGameForm }, "+ juego"));
+  const nArch = games.filter(g => g.archived).length;
+  if (nArch) tabs.append(h("button", { class: "addgame", onclick: showArchivedList }, "archivados (" + nArch + ")"));
+
+  const c = document.getElementById("content");
+  c.innerHTML = "";
+  if (!activeGame) {
+    c.append(h("div", { class: "vacio" }, games.length ? "Todos tus juegos están archivados." : "Todavía no hay juegos. Agrega uno con «+ juego», importa un respaldo o vincula tu copia en ⚙."));
     return;
   }
-  try{
-    const data=await loadFromGist();
-    games=data.games||[];
-    items=data.items||{};
-    if(!games.length){ await seedGames(); }
-    activeGame=games.length?games[0].id:null;
-    setStatus('');
-    render();
-  }catch(e){
-    setStatus('Error cargando: '+e.message);
-  }
+  const g = games.find(x => x.id === activeGame);
+  const list = items[activeGame] || [];
+  const vodContainer = h("div", { "data-role": "vod-list" });
+  list.filter(i => i.type === "vod").forEach(v => vodContainer.append(renderVod(g, v)));
+  c.append(vodContainer);
+  makeSortable(vodContainer, g.id, "vod", null);
+  c.append(h("button", { class: "addbtn", onclick: () => addItem("vod", null, { label: "Nuevo VOD" }) }, "+ VOD"));
+
+  c.append(h("div", { class: "section-label" }, "Gameplays sueltos (sin VOD)"));
+  const looseContainer = h("div");
+  list.filter(i => i.type === "gameplay" && !i.parentId).forEach(gp => looseContainer.append(renderGameplay(g, gp)));
+  c.append(looseContainer);
+  makeSortable(looseContainer, g.id, "gameplay", null);
+  c.append(h("button", { class: "addbtn", onclick: () => addItem("gameplay", null, { label: "Nuevo gameplay", episode: "", playlist: "" }) }, "+ gameplay suelto"));
+
+  const footer = h("div", { style: "margin-top:20px;padding-top:10px;border-top:1px solid #eee;display:flex;gap:14px;flex-wrap:wrap" },
+    h("button", { class: "addbtn", onclick: () => { g.archived = true; editado(); render(); } }, "archivar «" + g.name + "»"),
+    h("button", { class: "addbtn", style: "color:#c0392b", onclick: () => {
+      if (confirm('Esto borra "' + g.name + '" y todo su contenido para siempre. ¿Seguro?')) {
+        D().games = D().games.filter(x => x.id !== g.id);
+        delete D().items[g.id];
+        editado(); render();
+      }
+    } }, "eliminar «" + g.name + "» (borra todo)"));
+  c.append(footer);
 }
 
-async function seedGames(){
-  games=[{id:'crash',name:'Crash Bandicoot',color:PALETTE[0]},{id:'kameo',name:'Kameo: Elements of Power',color:PALETTE[1]}];
-  items={
-    crash:[
-      {id:'c1',type:'vod',label:'Historia (cerrada)',parentId:null,status:3},
-      {id:'c2',type:'tiktok',label:'Fragmento suelto 1',parentId:null,status:2},
-      {id:'c3',type:'tiktok',label:'Fragmento suelto 2',parentId:null,status:2},
-      {id:'c4',type:'tiktok',label:'Fragmento suelto 3',parentId:null,status:2}
-    ],
-    kameo:[
-      {id:'k1',type:'vod',label:'Live 01',parentId:null,status:1},
-      {id:'k2',type:'gameplay',label:'Primer boss',parentId:'k1',status:1,episode:'',playlist:''}
-    ]
-  };
-  await saveToGist();
+function showArchivedList() {
+  const filas = D().games.filter(g => g.archived).map(g =>
+    h("div", { class: "fila-arch" }, h("span", { style: "font-size:13px" }, g.name),
+      h("button", { class: "addbtn", onclick: (ev) => { g.archived = false; activeGame = g.id; editado(); ev.target.closest(".modal-bg").remove(); render(); } }, "restaurar")));
+  dialogo("Juegos archivados", filas, [{ texto: "cerrar", valor: true }]);
 }
 
-function stagesFor(type,hasParent){
-  if(type==='vod') return ['grabado','miniatura','subir'];
-  if(type==='tiktok') return hasParent ? ['ubicar','editar','subir'] : ['editar','subir'];
-  return hasParent ? ['ubicar','editar','miniatura','subir'] : ['editar','miniatura','subir'];
-}
-function uid(){ return Math.random().toString(36).slice(2,9); }
-
-function reorderFromDom(gid,containerEl,itemType,parentId){
-  const ids=Array.from(containerEl.children).map(el=>el.dataset.id);
-  const arr=items[gid];
-  const groupIndices=[];
-  arr.forEach((it,idx)=>{ if(it.type===itemType && it.parentId===parentId) groupIndices.push(idx); });
-  if(!groupIndices.length) return;
-  const firstIdx=groupIndices[0];
-  const byId={};
-  groupIndices.forEach(idx=>{ byId[arr[idx].id]=arr[idx]; });
-  const newGroupItems=ids.map(id=>byId[id]).filter(Boolean);
-  for(let i=arr.length-1;i>=0;i--){ if(arr[i].type===itemType && arr[i].parentId===parentId) arr.splice(i,1); }
-  arr.splice(firstIdx,0,...newGroupItems);
-  scheduleSave();
-}
-
-function makeSortable(containerEl,gid,itemType,parentId){
-  if(!window.Sortable) return;
-  Sortable.create(containerEl,{
-    handle:'.drag-handle',
-    animation:150,
-    ghostClass:'drag-ghost',
-    onEnd:()=>reorderFromDom(gid,containerEl,itemType,parentId)
-  });
-}
-
-function dragHandle(){
-  const h=document.createElement('span');
-  h.textContent='⋮⋮';
-  h.className='drag-handle';
-  h.title='arrastrar para reordenar';
-  h.style.cssText='cursor:grab;color:#ccc;font-size:12px;letter-spacing:-2px;margin-right:4px;user-select:none';
-  return h;
-}
-
-function render(){
-  const tabs=document.getElementById('gametabs');
-  tabs.innerHTML='';
-  const visible=games.filter(g=>!g.archived);
-  if(visible.length && !visible.find(g=>g.id===activeGame)){ activeGame=visible[0].id; }
-  visible.forEach(g=>{
-    const b=document.createElement('button');
-    b.className='gametab'+(g.id===activeGame?' active':'');
-    b.style.background=g.color;
-    b.textContent=g.name;
-    b.onclick=()=>{activeGame=g.id;render();};
-    tabs.appendChild(b);
-  });
-  const add=document.createElement('button');
-  add.className='addgame'; add.textContent='+ juego';
-  add.onclick=showNewGameForm;
-  tabs.appendChild(add);
-  const archivedCount=games.filter(g=>g.archived).length;
-  if(archivedCount){
-    const arch=document.createElement('button');
-    arch.className='addgame'; arch.textContent='archivados ('+archivedCount+')';
-    arch.onclick=showArchivedList;
-    tabs.appendChild(arch);
-  }
-
-  const c=document.getElementById('content');
-  c.innerHTML='';
-  if(!activeGame) return;
-  const g=games.find(x=>x.id===activeGame);
-  const list=items[activeGame]||[];
-  const vodContainer=document.createElement('div');
-  vodContainer.dataset.role='vod-list';
-  list.filter(i=>i.type==='vod').forEach(v=>vodContainer.appendChild(renderVod(g,v)));
-  c.appendChild(vodContainer);
-  makeSortable(vodContainer,g.id,'vod',null);
-
-  const addVod=document.createElement('button');
-  addVod.className='addbtn'; addVod.textContent='+ VOD';
-  addVod.onclick=()=>addItem('vod',null,{label:'Nuevo VOD'});
-  c.appendChild(addVod);
-
-  const lbl=document.createElement('div');
-  lbl.className='section-label'; lbl.textContent='Gameplays sueltos (sin VOD)';
-  c.appendChild(lbl);
-  const looseContainer=document.createElement('div');
-  list.filter(i=>i.type==='gameplay'&&!i.parentId).forEach(gp=>looseContainer.appendChild(renderGameplay(g,gp)));
-  c.appendChild(looseContainer);
-  makeSortable(looseContainer,g.id,'gameplay',null);
-  const addGp=document.createElement('button');
-  addGp.className='addbtn'; addGp.textContent='+ gameplay suelto';
-  addGp.onclick=()=>addItem('gameplay',null,{label:'Nuevo gameplay',episode:'',playlist:''});
-  c.appendChild(addGp);
-
-  const footer=document.createElement('div');
-  footer.style.cssText='margin-top:20px;padding-top:10px;border-top:1px solid #eee;display:flex;gap:14px';
-  const archBtn=document.createElement('button');
-  archBtn.className='addbtn'; archBtn.textContent='archivar «'+g.name+'»';
-  archBtn.onclick=()=>{ g.archived=true; scheduleSave(); render(); };
-  const delBtn=document.createElement('button');
-  delBtn.className='addbtn'; delBtn.style.color='#c0392b';
-  delBtn.textContent='eliminar «'+g.name+'» (borra todo)';
-  delBtn.onclick=()=>{
-    if(confirm('Esto borra "'+g.name+'" y todo su contenido para siempre. ¿Seguro?')){
-      games=games.filter(x=>x.id!==g.id);
-      delete items[g.id];
-      scheduleSave(); render();
-    }
-  };
-  footer.appendChild(archBtn); footer.appendChild(delBtn);
-  c.appendChild(footer);
-}
-
-function showArchivedList(){
-  const root=document.getElementById('modalRoot');
-  root.innerHTML='';
-  const bg=document.createElement('div'); bg.className='modal-bg';
-  const m=document.createElement('div'); m.className='modal';
-  const h=document.createElement('h3'); h.textContent='Juegos archivados';
-  m.appendChild(h);
-  games.filter(g=>g.archived).forEach(g=>{
-    const row=document.createElement('div');
-    row.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0';
-    const name=document.createElement('span'); name.textContent=g.name; name.style.fontSize='13px';
-    const restore=document.createElement('button'); restore.className='addbtn'; restore.textContent='restaurar';
-    restore.onclick=()=>{ g.archived=false; activeGame=g.id; scheduleSave(); root.innerHTML=''; render(); };
-    row.appendChild(name); row.appendChild(restore);
-    m.appendChild(row);
-  });
-  const closeRow=document.createElement('div'); closeRow.className='row';
-  const closeBtn=document.createElement('button'); closeBtn.textContent='cerrar';
-  closeBtn.onclick=()=>{ root.innerHTML=''; };
-  closeRow.appendChild(closeBtn);
-  m.appendChild(closeRow);
-  bg.appendChild(m);
-  bg.onclick=(e)=>{ if(e.target===bg) root.innerHTML=''; };
-  root.appendChild(bg);
-}
-
-function renderVod(g,v){
-  const card=document.createElement('div');
-  card.className='card'; card.style.borderLeft='4px solid '+g.color;
-  card.dataset.id=v.id;
-  const isCollapsed=collapsed.has(v.id);
-  const head=cardHead('VOD',v,g);
-  const toggle=document.createElement('span');
-  toggle.textContent=isCollapsed?'▸':'▾';
-  toggle.style.cssText='cursor:pointer;color:#999;font-size:12px;margin-right:6px';
-  const list=items[g.id];
-  const childCount=list.filter(i=>i.parentId===v.id).length;
-  toggle.title=childCount+' elemento(s)';
-  toggle.onclick=()=>{ isCollapsed?collapsed.delete(v.id):collapsed.add(v.id); render(); };
-  head.querySelector('.title').prepend(toggle);
-  head.querySelector('.title').prepend(dragHandle());
-  if(childCount){
-    const count=document.createElement('span');
-    count.style.cssText='font-size:11px;color:#aaa;font-weight:400';
-    count.textContent=' ('+childCount+')';
-    head.querySelector('.title').appendChild(count);
-  }
-  card.appendChild(head);
-  card.appendChild(stepper(g,v,stagesFor('vod',false)));
-  if(!isCollapsed){
-    const kids=document.createElement('div'); kids.className='children';
-    const gpContainer=document.createElement('div');
-    list.filter(i=>i.type==='gameplay'&&i.parentId===v.id).forEach(gp=>gpContainer.appendChild(renderGameplay(g,gp)));
-    kids.appendChild(gpContainer);
-    makeSortable(gpContainer,g.id,'gameplay',v.id);
-    const directTt=list.filter(i=>i.type==='tiktok'&&i.parentId===v.id);
-    if(directTt.length) kids.appendChild(dotRow(g,directTt,v.id));
-    const row=document.createElement('div');
-    const b1=document.createElement('button'); b1.className='addbtn'; b1.textContent='+ gameplay';
-    b1.onclick=()=>addItem('gameplay',v.id,{label:'Nuevo gameplay',episode:'',playlist:''});
-    const b2=document.createElement('button'); b2.className='addbtn'; b2.textContent='+ tiktok directo';
-    b2.onclick=()=>addItem('tiktok',v.id,{label:'tt'});
-    row.appendChild(b1); row.appendChild(b2);
-    kids.appendChild(row);
-    card.appendChild(kids);
+function renderVod(g, v) {
+  const card = h("div", { class: "card", style: "border-left:4px solid " + g.color, "data-id": v.id });
+  const isCollapsed = collapsed.has(v.id);
+  const head = cardHead("VOD", v, g);
+  const list = D().items[g.id];
+  const childCount = list.filter(i => i.parentId === v.id).length;
+  const toggle = h("span", { style: "cursor:pointer;color:#999;font-size:12px;margin-right:6px", title: childCount + " elemento(s)",
+    onclick: () => { isCollapsed ? collapsed.delete(v.id) : collapsed.add(v.id); render(); } }, isCollapsed ? "▸" : "▾");
+  const titulo = head.querySelector(".title");
+  titulo.prepend(toggle);
+  titulo.prepend(dragHandle());
+  if (childCount) titulo.append(h("span", { style: "font-size:11px;color:#aaa;font-weight:400" }, " (" + childCount + ")"));
+  card.append(head, stepper(g, v, stagesFor("vod", false)));
+  if (!isCollapsed) {
+    const kids = h("div", { class: "children" });
+    const gpContainer = h("div");
+    list.filter(i => i.type === "gameplay" && i.parentId === v.id).forEach(gp => gpContainer.append(renderGameplay(g, gp)));
+    kids.append(gpContainer);
+    makeSortable(gpContainer, g.id, "gameplay", v.id);
+    const directTt = list.filter(i => i.type === "tiktok" && i.parentId === v.id);
+    if (directTt.length) kids.append(dotRow(g, directTt, v.id));
+    kids.append(h("div", null,
+      h("button", { class: "addbtn", onclick: () => addItem("gameplay", v.id, { label: "Nuevo gameplay", episode: "", playlist: "" }) }, "+ gameplay"),
+      h("button", { class: "addbtn", onclick: () => addItem("tiktok", v.id, { label: "tt" }) }, "+ tiktok directo")));
+    card.append(kids);
   }
   return card;
 }
 
-function renderGameplay(g,gp){
-  const card=document.createElement('div');
-  card.className='card'; card.style.borderLeft='4px solid '+g.color;
-  card.dataset.id=gp.id;
-  const head=cardHead('Gameplay'+(gp.episode?' · #'+gp.episode:''),gp,g);
-  head.querySelector('.title').prepend(dragHandle());
-  card.appendChild(head);
-  card.appendChild(stepper(g,gp,stagesFor('gameplay',!!gp.parentId)));
-  const kids=document.createElement('div'); kids.className='children';
-  const tts=items[g.id].filter(i=>i.type==='tiktok'&&i.parentId===gp.id);
-  kids.appendChild(dotRow(g,tts,gp.id));
-  card.appendChild(kids);
+function renderGameplay(g, gp) {
+  const card = h("div", { class: "card", style: "border-left:4px solid " + g.color, "data-id": gp.id });
+  const head = cardHead("Gameplay" + (gp.episode ? " · #" + gp.episode : ""), gp, g);
+  head.querySelector(".title").prepend(dragHandle());
+  card.append(head, stepper(g, gp, stagesFor("gameplay", !!gp.parentId)));
+  const kids = h("div", { class: "children" });
+  kids.append(dotRow(g, D().items[g.id].filter(i => i.type === "tiktok" && i.parentId === gp.id), gp.id));
+  card.append(kids);
   return card;
 }
 
-function cardHead(kind,item,g){
-  const box=document.createElement('div');
-  const head=document.createElement('div'); head.className='head';
-  const k=document.createElement('span'); k.textContent=kind;
-  const del=document.createElement('span'); del.className='x'; del.textContent='×';
-  del.onclick=()=>deleteItem(g.id,item.id);
-  head.appendChild(k); head.appendChild(del);
-  box.appendChild(head);
-  const t=document.createElement('div'); t.className='title';
-  const inp=document.createElement('input'); inp.value=item.label;
-  inp.onchange=()=>{item.label=inp.value; scheduleSave();};
-  t.appendChild(inp);
-  box.appendChild(t);
-  return box;
+function cardHead(kind, item, g) {
+  const inp = h("input", { maxlength: "300" });
+  inp.value = item.label;
+  inp.onchange = () => { item.label = inp.value; editado(); };
+  return h("div", null,
+    h("div", { class: "head" }, h("span", null, kind), h("span", { class: "x", onclick: () => deleteItem(g.id, item.id) }, "×")),
+    h("div", { class: "title" }, inp));
 }
 
-function stepper(g,item,stages){
-  const wrap=document.createElement('div');
-  const row=document.createElement('div'); row.className='steps';
-  stages.forEach((s,i)=>{
-    const seg=document.createElement('div'); seg.className='seg';
-    seg.style.background = i<item.status ? g.color : '#e5e5e5';
-    seg.onclick=()=>{ item.status=i+1; scheduleSave(); render(); };
-    row.appendChild(seg);
+function stepper(g, item, stages) {
+  const row = h("div", { class: "steps" });
+  stages.forEach((s, i) => {
+    row.append(h("div", { class: "seg", style: "background:" + (i < item.status ? g.color : "#e5e5e5"),
+      onclick: () => { item.status = i + 1; editado(); render(); } }));
   });
-  wrap.appendChild(row);
-  const lbl=document.createElement('div'); lbl.className='label';
-  lbl.textContent = item.status<=0 ? 'sin empezar' : (item.status>=stages.length?'listo ✓':stages[item.status]);
-  wrap.appendChild(lbl);
-  return wrap;
+  return h("div", null, row, h("div", { class: "label" }, item.status <= 0 ? "sin empezar" : (item.status >= stages.length ? "listo ✓" : stages[item.status])));
 }
 
-function dotRow(g,list,parentId){
-  const row=document.createElement('div'); row.className='dots';
-  list.forEach(tt=>{
-    const stages=stagesFor('tiktok',!!tt.parentId);
-    const dot=document.createElement('span'); dot.className='dot';
-    const alpha = tt.status<=0 ? 0 : 0.3 + 0.7*(tt.status/stages.length);
-    dot.style.background = tt.status<=0 ? '#ddd' : hexToRgba(g.color, Math.min(alpha,1));
-    dot.title = tt.status<=0?'sin empezar':(tt.status>=stages.length?'publicado':stages[tt.status]);
-    dot.onclick=()=>{ tt.status=(tt.status+1)>stages.length?0:tt.status+1; scheduleSave(); render(); };
-    row.appendChild(dot);
+function dotRow(g, list, parentId) {
+  const row = h("div", { class: "dots" });
+  list.forEach(tt => {
+    const stages = stagesFor("tiktok", !!tt.parentId);
+    const alpha = tt.status <= 0 ? 0 : 0.3 + 0.7 * (tt.status / stages.length);
+    row.append(h("span", { class: "dot",
+      style: "background:" + (tt.status <= 0 ? "#ddd" : hexToRgba(g.color, Math.min(alpha, 1))),
+      title: tt.status <= 0 ? "sin empezar" : (tt.status >= stages.length ? "publicado" : stages[tt.status]),
+      onclick: () => { tt.status = (tt.status + 1) > stages.length ? 0 : tt.status + 1; editado(); render(); } }));
   });
-  const add=document.createElement('span'); add.className='dotadd'; add.textContent='+';
-  add.onclick=()=>addItem('tiktok',parentId,{label:'tt'});
-  row.appendChild(add);
-  if(list.length){
-    const del=document.createElement('span'); del.className='dotdel'; del.textContent='deshacer último';
-    del.onclick=()=>{
-      const last=list[list.length-1];
-      items[g.id]=items[g.id].filter(i=>i.id!==last.id);
-      scheduleSave(); render();
-    };
-    row.appendChild(del);
+  row.append(h("span", { class: "dotadd", onclick: () => addItem("tiktok", parentId, { label: "tt" }) }, "+"));
+  if (list.length) {
+    row.append(h("span", { class: "dotdel", onclick: () => {
+      const last = list[list.length - 1];
+      D().items[g.id] = D().items[g.id].filter(i => i.id !== last.id);
+      editado(); render();
+    } }, "deshacer último"));
   }
   return row;
 }
 
-function hexToRgba(hex,a){
-  const n=parseInt(hex.slice(1),16);
-  return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
-}
-
-function addItem(type,parentId,extra){
-  const gid=activeGame;
-  items[gid].push(Object.assign({id:uid(),type,parentId,status:0},extra));
-  scheduleSave(); render();
-}
-function deleteItem(gid,id){
-  items[gid]=items[gid].filter(i=>i.id!==id && i.parentId!==id);
-  scheduleSave(); render();
-}
-
-function showNewGameForm(){
-  const f=document.getElementById('newgameform');
-  f.style.display='flex'; f.innerHTML='';
-  const inp=document.createElement('input'); inp.placeholder='nombre del juego';
-  let chosen=PALETTE[games.length%PALETTE.length];
-  f.appendChild(inp);
-  PALETTE.forEach(c=>{
-    const sw=document.createElement('span');
-    sw.className='swatch'+(c===chosen?' sel':'');
-    sw.style.background=c;
-    sw.onclick=()=>{chosen=c; [...f.querySelectorAll('.swatch')].forEach(s=>s.classList.remove('sel')); sw.classList.add('sel');};
-    f.appendChild(sw);
+function showNewGameForm() {
+  const f = document.getElementById("newgameform");
+  f.style.display = "flex"; f.innerHTML = "";
+  const inp = h("input", { placeholder: "nombre del juego", maxlength: "120" });
+  let chosen = PALETTE[D().games.length % PALETTE.length];
+  f.append(inp);
+  PALETTE.forEach(c => {
+    const sw = h("span", { class: "swatch" + (c === chosen ? " sel" : ""), style: "background:" + c });
+    sw.onclick = () => { chosen = c; f.querySelectorAll(".swatch").forEach(s => s.classList.remove("sel")); sw.classList.add("sel"); };
+    f.append(sw);
   });
-  const ok=document.createElement('button'); ok.className='addbtn'; ok.textContent='crear';
-  ok.onclick=()=>{
-    if(!inp.value.trim()) return;
-    const g={id:uid(),name:inp.value.trim(),color:chosen};
-    games.push(g); items[g.id]=[];
-    activeGame=g.id;
-    f.style.display='none';
-    scheduleSave(); render();
-  };
-  f.appendChild(ok);
+  f.append(h("button", { class: "addbtn", onclick: () => {
+    if (!inp.value.trim()) return;
+    const g = { id: uid(), name: inp.value.trim(), color: chosen };
+    D().games.push(g); D().items[g.id] = [];
+    activeGame = g.id;
+    f.style.display = "none";
+    editado(); render();
+  } }, "crear"));
 }
 
-function openSettings(){
-  const root=document.getElementById('modalRoot');
-  root.innerHTML='';
-  const bg=document.createElement('div'); bg.className='modal-bg';
-  const m=document.createElement('div'); m.className='modal';
-  m.innerHTML='<h3>Conectar tu Gist</h3>'+
-    '<label>Token de GitHub (con permiso "gist")</label>'+
-    '<input id="tokIn" type="password" placeholder="ghp_..." value="'+getToken()+'">'+
-    '<label>ID del Gist</label>'+
-    '<input id="gidIn" placeholder="Pega aqui el ID, o crea uno nuevo abajo" value="'+getGistId()+'">'+
-    '<div class="hint">El token nunca se guarda en el Gist, solo vive en este navegador (localStorage), igual que en Gestor.</div>';
-  const row=document.createElement('div'); row.className='row';
-  const btnNew=document.createElement('button'); btnNew.textContent='Crear gist nuevo';
-  btnNew.onclick=async ()=>{
-    const tok=document.getElementById('tokIn').value.trim();
-    if(!tok){ alert('Pon tu token primero'); return; }
-    try{
-      const id=await createGist(tok);
-      setCreds(tok,id);
-      root.innerHTML=''; 
-      await loadAll();
-    }catch(e){ alert(e.message); }
-  };
-  const btnSave=document.createElement('button'); btnSave.className='primary'; btnSave.textContent='Guardar y conectar';
-  btnSave.onclick=async ()=>{
-    const tok=document.getElementById('tokIn').value.trim();
-    const gid=document.getElementById('gidIn').value.trim();
-    if(!tok||!gid){ alert('Faltan datos'); return; }
-    setCreds(tok,gid);
-    root.innerHTML='';
-    await loadAll();
-  };
-  row.appendChild(btnNew); row.appendChild(btnSave);
-  m.appendChild(row);
-  bg.appendChild(m);
-  bg.onclick=(e)=>{ if(e.target===bg && getToken() && getGistId()) root.innerHTML=''; };
-  root.appendChild(bg);
+/* =====================================================================
+   Sincronización · interfaz
+   ===================================================================== */
+function pintarChip(e) {
+  const chip = document.getElementById("chip");
+  chip.className = "chip " + e.clave;
+  chip.replaceChildren(h("i"), e.etiqueta + (e.pendientes && e.vinculado && e.clave !== "pending" && e.clave !== "synced" ? " •" : ""));
+  chip.title = e.detalle;
 }
 
-loadAll();
+function pintarEstado(e) {
+  const partes = [];
+  if (e.clave === "synced" && e.ultimaComprobacion) partes.push("Última comprobación: " + fmt(e.ultimaComprobacion));
+  else partes.push(e.detalle);
+  if (e.proximoIntento && (e.clave === "offline" || e.clave === "error")) partes.push("Próximo intento: " + fmtHora(e.proximoIntento));
+  document.getElementById("status").textContent = partes.join(" · ");
+}
+
+function pintarBanners(e) {
+  const b = document.getElementById("banners");
+  b.innerHTML = "";
+  if (e.sinGuardar) b.append(h("div", { class: "banner rojo" }, h("span", null, "Sin guardar: el navegador no deja guardar en este dispositivo. Tu edición sigue en memoria; expórtala ahora."), h("button", { class: "addbtn", onclick: accionExportar }, "Exportar")));
+  if (e.aviso) b.append(h("div", { class: "banner rojo" }, h("span", null, e.aviso.mensaje)));
+  const leg = motor.legado();
+  if (leg.gistId && !leg.migrado && !e.vinculado) b.append(h("div", { class: "banner" }, h("span", null, "Se encontró una copia anterior sin cifrar. Migrarla la protege y la deja lista para sincronizar."), h("button", { class: "addbtn", onclick: dialogoMigracion }, "Migrar copia anterior")));
+  if (e.vinculado && !e.sesionAbierta && e.clave === "locked") b.append(h("div", { class: "banner" }, h("span", null, "Sincronización bloqueada: " + e.detalle), h("button", { class: "addbtn", onclick: abrirAjustes }, "Desbloquear")));
+}
+
+let conflictoMostrado = null, descargaMostrada = null, dialogoAbierto = false;
+function autoDialogos(e) {
+  if (dialogoAbierto) return;
+  if (e.conflicto && conflictoMostrado !== e.conflicto.hash) { conflictoMostrado = e.conflicto.hash; dialogoConflicto(); }
+  else if (e.confirmacion && descargaMostrada !== e.confirmacion.hash) { descargaMostrada = e.confirmacion.hash; dialogoDescarga(); }
+}
+
+async function dialogoDescarga() {
+  dialogoAbierto = true;
+  try {
+    const e = motor.estado();
+    if (!e.confirmacion) return;
+    const c = e.confirmacion;
+    const r = await dialogo("Primera vinculación", [
+      h("p", { class: "p" }, "Este dispositivo no tiene datos propios. La copia remota contiene:"),
+      h("p", { class: "kv" }, c.remoto.juegos + " juego(s) · " + c.remoto.elementos + " elemento(s)" + (c.actualizado ? " · actualizada " + fmt(c.actualizado) : "")),
+      h("p", { class: "p" }, "Antes de aplicarla se guardará un respaldo local. No se enviará nada a GitHub.")
+    ], [{ texto: "Descargar y usar la remota", valor: "ok", clase: "primary" }, { texto: "Cancelar", valor: "no" }]);
+    if (r === "ok") { try { await motor.confirmarDescarga(); } catch (err) { await errorDialogo(err); } }
+  } finally { dialogoAbierto = false; }
+}
+
+async function dialogoConflicto() {
+  dialogoAbierto = true;
+  try {
+    for (;;) {
+      const e = motor.estado();
+      if (!e.conflicto) return;
+      const c = e.conflicto;
+      const motivos = { multiples: "El Gist contiene varios archivos.", "sin-base": "Este equipo nunca verificó esa copia remota y tiene datos propios distintos.", "ambos-cambiaron": "Editaste aquí y la copia remota también cambió.", dudoso: "Los datos no coinciden con la última comprobación." };
+      const acciones = [{ texto: "Conservar local", valor: "local", clase: "primary" }];
+      c.remotas.forEach((r, i) => acciones.push({ texto: c.remotas.length > 1 ? "Usar remota " + (i + 1) : "Usar remota", valor: "remota:" + i }));
+      acciones.push({ texto: "Descargar ambas", valor: "descargar" }, { texto: "Cancelar", valor: "cancelar" });
+      const cuerpo = [
+        h("p", { class: "p" }, motivos[c.motivo] || "Hay versiones distintas."),
+        h("p", { class: "kv" }, "Local: " + c.local.juegos + " juego(s) · " + c.local.elementos + " elemento(s) · modificado " + fmt(c.local.modificado)),
+        ...c.remotas.map((r, i) => h("p", { class: "kv" }, "Remota" + (c.remotas.length > 1 ? " " + (i + 1) : "") + ": " + r.juegos + " juego(s) · " + r.elementos + " elemento(s)" + (c.actualizado ? " · actualizada " + fmt(c.actualizado) : ""))),
+        h("p", { class: "hint" }, "Nada se sustituye sin conservar antes ambas versiones en respaldos locales.")
+      ];
+      const r = await dialogo("Conflicto de sincronización", cuerpo, acciones, true);
+      if (r === "cancelar") { motor.cancelarDecision(); return; }
+      if (r === "descargar") { await descargarAmbas(); continue; }
+      const nombre = r === "local" ? "conservar la versión local y reemplazar la remota" : "usar la versión remota y reemplazar la local";
+      const ok = await dialogo("Confirmar elección", h("p", { class: "p" }, "Vas a " + nombre + ". Se guardarán copias de ambas versiones en respaldos locales antes de continuar."), [{ texto: "Confirmar", valor: true, clase: "primary" }, { texto: "Volver", valor: false }]);
+      if (!ok) continue;
+      try { await motor.resolverConflicto(r === "local" ? "local" : { remota: Number(r.split(":")[1]) }); } catch (err) { await errorDialogo(err); }
+      return;
+    }
+  } finally { dialogoAbierto = false; }
+}
+
+async function descargarAmbas() {
+  const ok = await dialogo("Descargar ambas versiones", h("p", { class: "p" }, "Los archivos serán JSON legible, sin credenciales. Cualquiera con acceso a ellos podrá leerlos."), [{ texto: "Descargar", valor: true, clase: "primary" }, { texto: "Cancelar", valor: false }]);
+  if (!ok) return;
+  const d = motor.datosConflicto();
+  if (!d) return;
+  try {
+    descargar("gameplay-tracker-local-" + fechaArchivo() + ".json", await motor.paqueteLegible(d.local));
+    for (let i = 0; i < d.remotas.length; i++)
+      descargar("gameplay-tracker-remota" + (d.remotas.length > 1 ? "-" + (i + 1) : "") + "-" + fechaArchivo() + ".json", await motor.paqueteLegible(d.remotas[i]));
+  } catch (err) { await errorDialogo(err); }
+}
+
+/* ---------- exportar / importar / respaldos ---------- */
+async function pedirFraseDoble(titulo) {
+  const r = await dialogoCampos(titulo, h("p", { class: "p" }, "Elige una frase de al menos 12 caracteres. Sin ella no se podrá abrir el archivo."), [
+    { id: "f1", label: "Frase de cifrado", type: "password" }, { id: "f2", label: "Repite la frase", type: "password" }
+  ], [{ texto: "Continuar", valor: "ok", valida: true, clase: "primary" }, { texto: "Cancelar", valor: "no" }]);
+  if (r.valor !== "ok") return null;
+  if (r.datos.f1 !== r.datos.f2) { await aviso("No coinciden", "Las dos frases no coinciden."); return null; }
+  return r.datos.f1;
+}
+
+async function exportarLegibleUI() {
+  const ok = await dialogo("Exportar JSON legible", h("p", { class: "p" }, "Este archivo no está cifrado: cualquiera con acceso podrá leer todo su contenido. No incluye token ni frase."), [{ texto: "Exportar", valor: true, clase: "primary" }, { texto: "Cancelar", valor: false }]);
+  if (!ok) return;
+  try { descargar("gameplay-tracker-legible-" + fechaArchivo() + ".json", await motor.exportarLegible()); }
+  catch (err) { await errorDialogo(err); }
+}
+
+async function exportarCifradoUI() {
+  let frase;
+  if (!motor.estado().hayFrase) { frase = await pedirFraseDoble("Exportar cifrado"); if (!frase) return; }
+  try { descargar("gameplay-tracker-cifrado-" + fechaArchivo() + ".json", await motor.exportarCifrado(frase)); }
+  catch (err) {
+    if (err && err.codigo === "grande") {
+      const r = await dialogo("Copia demasiado grande", h("p", { class: "p" }, "No cabe en el formato cifrado. Puedes exportar un JSON legible (sin cifrar)."), [{ texto: "Exportar legible", valor: true }, { texto: "Cancelar", valor: false }]);
+      if (r) await exportarLegibleUI();
+    } else await errorDialogo(err);
+  }
+}
+
+async function accionExportar() {
+  const r = await dialogo("Exportar respaldo", h("p", { class: "p" }, "El respaldo cifrado es la opción recomendada."), [
+    { texto: "Cifrado (recomendado)", valor: "c", clase: "primary" }, { texto: "JSON legible", valor: "l" }, { texto: "Cancelar", valor: "x" }]);
+  if (r === "c") await exportarCifradoUI(); else if (r === "l") await exportarLegibleUI();
+}
+
+async function accionImportar() {
+  const inp = h("input", { type: "file", accept: ".json,application/json" });
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    let texto; try { texto = await f.text(); } catch { await aviso("No se pudo leer", "No se pudo leer el archivo."); return; }
+    let prep = null, frase;
+    for (;;) {
+      try { prep = await motor.importarPreparar(texto, frase); break; }
+      catch (err) {
+        if (err && err.codigo === "necesita-frase") {
+          const r = await dialogoCampos("Archivo cifrado", null, [{ id: "frase", label: "Frase de cifrado", type: "password" }], [{ texto: "Abrir", valor: "ok", valida: true, clase: "primary" }, { texto: "Cancelar", valor: "no" }]);
+          if (r.valor !== "ok") return; frase = r.datos.frase; continue;
+        }
+        await errorDialogo(err); return;
+      }
+    }
+    const origenes = { cifrado: "copia cifrada", legible: "JSON legible", anterior: "copia anterior sin cifrar" };
+    const cuerpo = [h("p", { class: "p" }, "Origen: " + origenes[prep.origen] + "."), h("p", { class: "kv" }, prep.resumen.juegos + " juego(s) · " + prep.resumen.elementos + " elemento(s)")];
+    if (prep.ajustes) cuerpo.push(h("p", { class: "hint" }, "Ajustes al leer: " + prep.ajustes.estadosAjustados + " estado(s) corregidos, " + prep.ajustes.huerfanos + " huérfano(s) omitidos, " + prep.ajustes.camposDescartados + " campo(s) no permitidos descartados."));
+    cuerpo.push(h("p", { class: "p" }, "Se guardará un respaldo de tus datos actuales y la importación contará como un cambio pendiente de sincronizar."));
+    const ok = await dialogo("Vista previa de la importación", cuerpo, [{ texto: "Importar", valor: true, clase: "primary" }, { texto: "Cancelar", valor: false }]);
+    if (!ok) return;
+    try { motor.importarConfirmar(prep); activeGame = null; render(); } catch (err) { await errorDialogo(err); }
+  };
+  inp.click();
+}
+
+async function dialogoRespaldos() {
+  const lista = motor.listarRespaldos();
+  const motivos = { "antes-de-aplicar-remota": "Antes de aplicar la copia remota", "antes-de-usar-remota": "Antes de usar la remota", "antes-de-conservar-local": "Antes de conservar la local", "antes-de-descargar": "Antes de la primera descarga", "antes-de-importar": "Antes de importar", "antes-de-restaurar": "Antes de restaurar", "antes-de-migrar": "Antes de migrar" };
+  const cuerpo = lista.length ? lista.map(e => h("div", { class: "resp" },
+    h("div", { class: "kv" }, fmt(e.at) + " · " + (motivos[e.motivo] || e.motivo)),
+    ...e.copias.map((c, i) => h("div", { class: "fila-arch" },
+      h("span", { style: "font-size:12px" }, c.etiqueta + ": " + c.juegos + " juego(s), " + c.elementos + " elemento(s)"),
+      h("span", null,
+        h("button", { class: "addbtn", onclick: async (ev) => {
+          const ok = await dialogo("Restaurar respaldo", h("p", { class: "p" }, "Se reemplazarán tus datos actuales (antes se guardará otro respaldo) y contará como cambio pendiente."), [{ texto: "Restaurar", valor: true, clase: "primary" }, { texto: "Cancelar", valor: false }]);
+          if (!ok) return;
+          try { motor.restaurarRespaldo(e.id, i); ev.target.closest(".modal-bg").remove(); activeGame = null; render(); } catch (err) { await errorDialogo(err); }
+        } }, "restaurar"),
+        h("button", { class: "addbtn", onclick: async () => {
+          const ok = await dialogo("Descargar respaldo", h("p", { class: "p" }, "El archivo será JSON legible, sin cifrar."), [{ texto: "Descargar", valor: true, clase: "primary" }, { texto: "Cancelar", valor: false }]);
+          if (!ok) return;
+          try { descargar("gameplay-tracker-respaldo-" + fechaArchivo() + ".json", await motor.paqueteLegible(motor.datosRespaldo(e.id, i))); } catch (err) { await errorDialogo(err); }
+        } }, "descargar")))))) : [h("p", { class: "p" }, "Todavía no hay respaldos locales. Se crean automáticamente antes de sustituir datos.")];
+  await dialogo("Respaldos locales", cuerpo, [{ texto: "Cerrar", valor: true }], true);
+}
+
+/* ---------- migración de la copia anterior ---------- */
+async function dialogoMigracion() {
+  const leg = motor.legado();
+  const r = await dialogoCampos("Migrar copia anterior", [
+    h("p", { class: "p" }, "Lee la copia anterior sin cifrar, la verifica y crea un Gist secreto nuevo con contenido cifrado. El Gist anterior no se modifica ni se borra.")
+  ], [
+    { id: "gist", label: "ID del Gist anterior", valor: leg.gistId || "" },
+    { id: "token", label: "Token de GitHub", type: "password", hint: leg.hayToken ? "Déjalo vacío para usar el token guardado en este navegador." : "Token clásico con permiso gist. Solo se usa en esta pestaña." }
+  ], [{ texto: "Revisar", valor: "ok", valida: true, clase: "primary" }, { texto: "Cancelar", valor: "no" }]);
+  if (r.valor !== "ok") return;
+  let prev;
+  try { prev = await motor.migracionPreparar({ gistId: r.datos.gist, token: r.datos.token }); }
+  catch (err) { await errorDialogo(err); return; }
+  const cuerpo = [
+    h("p", { class: "kv" }, "Copia anterior: " + prev.anterior.juegos + " juego(s) · " + prev.anterior.elementos + " elemento(s)"),
+    h("p", { class: "kv" }, "Este dispositivo: " + prev.local.juegos + " juego(s) · " + prev.local.elementos + " elemento(s)")
+  ];
+  const a = prev.ajustes;
+  if (a.estadosAjustados || a.huerfanos || a.camposDescartados || a.juegosSinLista || a.listasSinJuego)
+    cuerpo.push(h("p", { class: "hint" }, "Ajustes al leer: " + a.estadosAjustados + " estado(s) corregidos, " + a.huerfanos + " huérfano(s) omitidos, " + a.camposDescartados + " campo(s) no permitidos descartados."));
+  const campos = [];
+  let usar = "anterior";
+  if (!prev.localVacio && !prev.iguales) {
+    cuerpo.push(h("p", { class: "p" }, "Este dispositivo ya tiene datos distintos. Elige cuál llevar al Gist nuevo (se guarda un respaldo de la otra):"));
+    const dec = await dialogo("Resolver diferencias", cuerpo, [{ texto: "Usar copia anterior", valor: "anterior", clase: "primary" }, { texto: "Conservar la local", valor: "local" }, { texto: "Cancelar", valor: "x" }], true);
+    if (dec === "x") return; usar = dec;
+  }
+  campos.push({ id: "f1", label: "Frase de cifrado nueva", type: "password", hint: "Al menos 12 caracteres. Guárdala en tu gestor de contraseñas." }, { id: "f2", label: "Repite la frase", type: "password" });
+  const f = await dialogoCampos("Crear la copia cifrada", prev.localVacio || prev.iguales || usar ? cuerpo : null, campos, [{ texto: "Migrar", valor: "ok", valida: true, clase: "primary" }, { texto: "Cancelar", valor: "no" }]);
+  if (f.valor !== "ok") return;
+  try {
+    const res = await motor.migracionEjecutar({ usar, frase: f.datos.f1, frase2: f.datos.f2 });
+    const cierre = [
+      h("p", { class: "p" }, "Listo: la copia cifrada quedó verificada. Conserva este ID:"),
+      h("p", { class: "mono" }, res.gistId),
+      h("p", { class: "hint" }, "El Gist anterior (" + res.gistAnterior + ") y su historial pueden conservar datos legibles. Elimínalo tú cuando quieras. Si tu token estuvo expuesto, revócalo y crea uno nuevo.")
+    ];
+    const acc = [{ texto: "Entendido", valor: "ok", clase: "primary" }];
+    if (motor.legado().hayToken) acc.unshift({ texto: "Retirar token guardado", valor: "tok" });
+    const fin = await dialogo("Migración completada", cierre, acc, true);
+    if (fin === "tok") motor.retirarTokenGuardado();
+    activeGame = null; render();
+  } catch (err) { await errorDialogo(err); }
+}
+
+/* ---------- panel de configuración ---------- */
+let ajustes = null;
+
+function abrirAjustes() {
+  if (ajustes) return;
+  const bg = h("div", { class: "modal-bg" });
+  const m = h("div", { class: "modal wide" });
+  bg.append(m); raizModal().append(bg);
+  const form = { token: "", frase: "", frase2: "", gistId: "", mensaje: null };
+  const cerrar = () => { bg.remove(); ajustes = null; };
+  const pintar = () => {
+    const act = document.activeElement;
+    const idAct = act && act.id && m.contains(act) ? act.id : null;
+    const pos = idAct && typeof act.selectionStart === "number" ? act.selectionStart : null;
+    m.replaceChildren(...construirAjustes(form, pintar, cerrar));
+    if (idAct) { const n = m.querySelector("#" + idAct); if (n) { n.focus(); if (pos !== null) try { n.setSelectionRange(pos, pos); } catch { /* no aplica */ } } }
+  };
+  ajustes = { refrescar: pintar, cerrar };
+  pintar();
+}
+
+function construirAjustes(form, pintar, cerrar) {
+  const e = motor.estado();
+  const leg = motor.legado();
+  const campo = (id, label, tipo, hint) => {
+    const inp = h("input", { id, type: tipo, autocomplete: "off", value: form[id] || "" });
+    inp.oninput = () => { form[id] = inp.value; };
+    return [h("label", { for: id }, label), inp, hint ? h("div", { class: "hint" }, hint) : null];
+  };
+  const msg = () => form.mensaje ? h("div", { class: "msg " + form.mensaje.tipo }, form.mensaje.texto) : null;
+  const poner = (tipo, texto) => { form.mensaje = { tipo, texto }; pintar(); };
+  const limpiarSecretos = () => { form.frase = ""; form.frase2 = ""; form.token = ""; };
+  const ocupado = e.clave === "syncing";
+  const out = [];
+
+  out.push(h("h3", null, "Configuración · Sincronización"));
+  out.push(h("div", { class: "estado-linea" }, h("span", { class: "chip " + e.clave }, h("i"), e.etiqueta), h("span", { class: "kv" }, e.detalle)));
+  if (e.ultimaComprobacion && e.vinculado) out.push(h("div", { class: "kv" }, "Última comprobación: " + fmt(e.ultimaComprobacion)));
+  if (e.proximoIntento && (e.clave === "offline" || e.clave === "error")) out.push(h("div", { class: "kv" }, "Próximo intento: " + fmtHora(e.proximoIntento)));
+  if (e.sinGuardar) out.push(h("div", { class: "msg err" }, "Sin guardar en este dispositivo. Exporta tus datos."));
+  const filaEstado = h("div", { class: "row wrap" });
+  if (e.conflicto) filaEstado.append(h("button", { class: "primary", onclick: () => { cerrar(); dialogoConflicto(); } }, "Revisar conflicto"));
+  if (e.confirmacion) filaEstado.append(h("button", { class: "primary", onclick: () => { cerrar(); dialogoDescarga(); } }, "Revisar descarga"));
+  if (e.vinculado && e.sesionAbierta) filaEstado.append(h("button", { disabled: ocupado, onclick: async () => { await motor.sincronizar({ manual: true }); pintar(); } }, "Sincronizar ahora"));
+  if (filaEstado.children.length) out.push(filaEstado);
+
+  // --- sesión ---
+  const sesionSec = h("div", { class: "seccion" }, h("h4", null, "Sesión de esta pestaña"));
+  if (e.sesionAbierta) {
+    sesionSec.append(h("div", { class: "kv" }, "Desbloqueada: el token y la frase viven solo en la memoria de esta pestaña."),
+      h("div", { class: "row" }, h("button", { onclick: () => { motor.bloquear(); limpiarSecretos(); form.mensaje = null; pintar(); } }, "Bloquear")));
+  } else {
+    sesionSec.append(...campo("token", "Token de GitHub", "password", leg.hayToken ? "Vacío = usar el token guardado en este navegador (anterior)." : "Token clásico con el permiso gist (los de granularidad fina no cubren Gists). No se guarda."),
+      ...campo("frase", "Frase de cifrado", "password", "Al menos 12 caracteres, única y distinta del token. Guárdala en tu gestor de contraseñas."));
+    const fila = h("div", { class: "row wrap" },
+      h("button", { onclick: async () => {
+        try { const r = await motor.probarConexion(form.token.trim() || (leg.hayToken ? localStorage.getItem("bt_token") : "")); poner(r.accesoGists ? "ok" : "err", "Cuenta de GitHub: " + r.cuenta + (r.accesoGists ? ". Acceso a Gists confirmado." : ". " + r.motivo)); }
+        catch (err) { poner("err", msgError(err)); }
+      } }, "Probar conexión"),
+      e.vinculado ? h("button", { class: "primary", onclick: async () => {
+        try { const r = await motor.desbloquear({ token: form.token, frase: form.frase }); limpiarSecretos(); form.mensaje = null; pintar(); autoDialogos(r); }
+        catch (err) { poner("err", msgError(err)); }
+      } }, "Desbloquear") : null);
+    sesionSec.append(fila);
+  }
+  out.push(sesionSec);
+
+  // --- vínculo ---
+  const vinc = h("div", { class: "seccion" }, h("h4", null, "Copia en GitHub"));
+  if (!e.vinculado) {
+    vinc.append(h("div", { class: "kv" }, "Crea una copia nueva (Gist secreto, cifrado) o vincula una existente."),
+      ...campo("frase2", "Repite la frase (solo para crear copia nueva)", "password"),
+      ...campo("gistId", "ID del Gist (solo para vincular existente)", "text", "Es el último segmento de la URL del Gist."));
+    vinc.append(h("div", { class: "row wrap" },
+      h("button", { class: "primary", onclick: async () => {
+        const r = D().games.length + " juego(s) · " + Object.values(D().items).reduce((a, l) => a + l.length, 0) + " elemento(s)";
+        const ok = await dialogo("Crear copia nueva", h("p", { class: "p" }, "Se creará un Gist secreto con tus datos ya cifrados (" + r + "). Guarda la frase: sin ella no se puede abrir."), [{ texto: "Crear copia nueva", valor: true, clase: "primary" }, { texto: "Cancelar", valor: false }]);
+        if (!ok) return;
+        try { const res = await motor.crearCopiaNueva({ token: form.token, frase: form.frase, frase2: form.frase2 }); limpiarSecretos(); poner("ok", "Sincronizado. Conserva el ID del Gist: " + res.gistId); }
+        catch (err) { poner("err", msgError(err)); }
+      } }, "Crear copia nueva"),
+      h("button", { onclick: async () => {
+        try { const r = await motor.vincularExistente({ token: form.token, gistId: form.gistId, frase: form.frase }); limpiarSecretos(); form.gistId = ""; form.mensaje = null; pintar(); autoDialogos(r); }
+        catch (err) { poner("err", msgError(err)); }
+      } }, "Vincular existente")));
+    if (leg.gistId && !leg.migrado) vinc.append(h("div", { class: "msg" }, "Hay una copia anterior sin cifrar en este navegador."), h("div", { class: "row" }, h("button", { onclick: () => { cerrar(); dialogoMigracion(); } }, "Migrar copia anterior")));
+  } else {
+    vinc.append(h("div", { class: "kv" }, "ID del Gist vinculado:"), h("div", { class: "mono" }, e.gistId),
+      h("div", { class: "row wrap" },
+        h("button", { onclick: async () => { try { await navigator.clipboard.writeText(e.gistId); poner("ok", "ID copiado."); } catch { poner("err", "No se pudo copiar; selecciónalo manualmente."); } } }, "Copiar ID"),
+        h("button", { disabled: !e.sesionAbierta, onclick: async () => {
+          const r = await dialogoCampos("Cambiar frase", h("p", { class: "p" }, "Se abre la copia con la frase actual, se reescribe con la nueva y se verifica que se pueda reabrir. Actualiza la frase en tus otros equipos."), [
+            { id: "actual", label: "Frase actual", type: "password" }, { id: "nueva", label: "Frase nueva", type: "password" }, { id: "nueva2", label: "Repite la frase nueva", type: "password" }
+          ], [{ texto: "Cambiar", valor: "ok", valida: true, clase: "primary" }, { texto: "Cancelar", valor: "no" }]);
+          if (r.valor !== "ok") return;
+          try { await motor.cambiarFrase(r.datos); poner("ok", "Frase cambiada y verificada."); } catch (err) { poner("err", msgError(err)); }
+        } }, "Cambiar frase"),
+        h("button", { class: "danger", onclick: async () => {
+          const ok = await dialogo("Desvincular", h("p", { class: "p" }, "Se conservarán tus datos locales y el Gist en GitHub. Esta pestaña se bloqueará y se olvidará el vínculo."), [{ texto: "Desvincular", valor: true, clase: "danger" }, { texto: "Cancelar", valor: false }]);
+          if (ok) { motor.desvincular(); limpiarSecretos(); poner("ok", "Desvinculado."); }
+        } }, "Desvincular")));
+  }
+  out.push(vinc);
+  const m = msg(); if (m) out.push(m);
+
+  // --- datos ---
+  out.push(h("div", { class: "seccion" }, h("h4", null, "Datos de este dispositivo"),
+    h("div", { class: "row wrap" },
+      h("button", { onclick: exportarCifradoUI }, "Exportar cifrado"),
+      h("button", { onclick: exportarLegibleUI }, "Exportar JSON legible"),
+      h("button", { onclick: accionImportar }, "Importar"),
+      h("button", { onclick: dialogoRespaldos }, "Respaldos locales"))));
+
+  if (leg.hayToken) out.push(h("div", { class: "seccion" }, h("h4", null, "Token guardado (anterior)"),
+    h("div", { class: "kv" }, "Hay un token guardado en este navegador por una versión anterior. Ya no es necesario."),
+    h("div", { class: "row" }, h("button", { class: "danger", onclick: () => { motor.retirarTokenGuardado(); pintar(); } }, "Retirar token guardado"))));
+
+  out.push(h("details", { class: "seccion" }, h("summary", null, "Alcance y recuperación"),
+    h("p", { class: "hint" }, "El cifrado protege el contenido enviado a GitHub. El almacenamiento local y las exportaciones legibles siguen siendo sensibles. El nombre del archivo, la descripción y el historial del Gist pueden revelar información: evita nombres personales o descripciones privadas."),
+    h("p", { class: "hint" }, "Si olvidaste la frase, un token nuevo no abre la copia. Si aún tienes los datos locales, expórtalos y crea otro Gist con una frase nueva; conserva el anterior. Si solo queda la copia cifrada, no hay recuperación sin la frase.")));
+  out.push(h("div", { class: "row" }, h("button", { onclick: cerrar }, "Cerrar")));
+  return out;
+}
+
+function refrescarAjustes() { if (ajustes) ajustes.refrescar(); }
+
+/* ---------- arranque ---------- */
+function alEstado(e) {
+  pintarChip(e);
+  pintarEstado(e);
+  pintarBanners(e);
+  if (e.datosRev !== ultimaRev) { ultimaRev = e.datosRev; render(); }
+  refrescarAjustes();
+  autoDialogos(e);
+}
+
+document.getElementById("chip").onclick = () => {
+  const e = motor.estado();
+  if (e.conflicto) dialogoConflicto(); else if (e.confirmacion) dialogoDescarga(); else abrirAjustes();
+};
+document.getElementById("gear").onclick = abrirAjustes;
+window.addEventListener("online", () => motor.alCambiarConexion());
+window.addEventListener("offline", () => motor.alCambiarConexion());
+window.addEventListener("storage", (ev) => { if (ev.key === "gameplay-tracker:state") motor.recargarDesdeAlmacenamiento(); });
+
+motor.suscribir(alEstado);
+motor.iniciar();
+alEstado(motor.estado());
+
 </script>
 </body>
 </html>
